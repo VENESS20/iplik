@@ -1,0 +1,119 @@
+# İplik uygulama planı
+
+**Amaç:** [SPEC.md](SPEC.md)'deki yerel, bağlantılı not uygulamasını ve Claude MCP sunucusunu bağımsız doğrulanabilir kilometre taşlarına ayırmak.
+**Mimari:** Kasa düz `.md` dosyalarıdır; tek doğruluk kaynağı disktir. `Iplik.Core` dosyaları ayrıştırıp değişmez (immutable) bir **dizin anlık görüntüsü** (`VaultSnapshot`) üretir; arama, bağlantı grafiği ve Kozmos bu görüntü üzerinde çalışır. Değişiklikler (kendi yazdıklarımız, izleyici olayları) artımlı olarak yeni bir görüntü üretir. App (WPF/MVVM) ve Mcp (stdio) aynı Core'u kullanır, birbirine bağımlı değildir. Bütün dosya yazmaları Core'daki tek bir `VaultWriter` üzerinden geçer (yol güvenliği, atomik yazma, işlem günlüğü tek yerde).
+**Teknoloji:** C# / .NET 8, WPF/MVVM, xUnit, Markdig, ModelContextProtocol (C# SDK).
+
+## Ortak sınırlar
+- Proje kökü dışına dokunma; testler yalnız bellekte veya `Iplik.Tests/Data` fikstürlerinden kopyalanan geçici kasalarda çalışır.
+- Ağ/telemetri, yönetici işlemi, başka ürünün adı/görseli/kodu yok. Push yok.
+- Her taş sonunda: `dotnet build -c Release` (0 hata, 0 uyarı) + `dotnet test` (hepsi geçer) + Türkçe yerel commit + kısa rapor.
+
+## Planlanan Core API (taş 1–2'de kesinleşir, `docs/CONTRACT.md`'ye yazılır)
+```csharp
+// Ayrıştırma (saf, G/Ç yok)
+ParsedNote NoteParser.Parse(string relativePath, string text);
+//   → Title, Frontmatter (FrontmatterData: Tags, Aliases, ClaudeHidden, Raw), Headings[], Links[] (LinkRef: Target, Heading?, Alias?, Span, Kind=Wiki|Markdown|Embed), Tags[], Tasks[]
+
+// Türkçe metin
+string TurkishText.Fold(string s);          // kültürden bağımsız: İ/I/ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c → küçük ASCII
+bool   TurkishText.ContainsFolded(string haystack, string foldedNeedle);
+
+// Dizin
+VaultSnapshot VaultIndex.Build(IVaultSource source, CancellationToken ct);           // tam tarama
+VaultSnapshot snapshot.Apply(IReadOnlyList<VaultChange> changes, IVaultSource src);  // artımlı
+NoteEntry?    snapshot.Resolve(string linkTarget, string? fromPath);                 // bağlantı çözümü
+IReadOnlyList<Backlink> snapshot.Backlinks(string path);
+IReadOnlyList<Mention>  snapshot.UnlinkedMentions(string path);
+IReadOnlyList<string>   snapshot.Ghosts();                                           // çözülemeyen hedefler
+
+// Arama
+SearchQuery       SearchQuery.Parse(string text);    // terimler, "ifade", etiket:, yol:, -hariç
+IReadOnlyList<SearchHit> VaultSearch.Run(VaultSnapshot s, SearchQuery q, int limit, CancellationToken ct);
+IReadOnlyList<NameHit>   QuickSwitcher.Match(VaultSnapshot s, string query, int limit);  // bulanık ad/takma ad
+
+// Yazma (tek kapı)
+VaultWriter(string vaultRoot, IClock clock, IJournal journal);
+WriteResult  writer.Save(string relPath, string text);                 // atomik, satır sonu/BOM korur
+WriteResult  writer.Create(string relPath, string text);               // varsa hata
+WriteResult  writer.Append(string relPath, string text, string? underHeading);
+RenamePlan   RenamePlanner.Plan(VaultSnapshot s, string fromRel, string toRel);   // etkilenen dosyalar + yeni metinler
+WriteResult  writer.Apply(RenamePlan plan);                            // tek işlem, geri alınabilir
+WriteResult  writer.MoveToTrash(string relPath);
+WriteResult  writer.Undo(JournalEntry entry);
+SafePath?    VaultPaths.TryResolve(string vaultRoot, string userPath); // kaçış/ayrılmış ad/reparse reddi
+
+// Gizlilik (Mcp için)
+VaultSnapshot snapshot.WithoutHidden(ClaudeVisibility rules);          // gizli notlar ve onlara giden bilgi çıkarılmış görünüm
+
+// Kozmos
+GraphLayout ForceLayout.Compute(GraphModel g, LayoutOptions o, CancellationToken ct);  // sabit tohum, deterministik
+GraphModel  GraphModel.Local(VaultSnapshot s, string centerPath, int depth, GraphFilter f);
+GraphModel  GraphModel.Global(VaultSnapshot s, GraphFilter f, int maxNodes = 2000);
+
+// Ayarlar
+IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan + uyarı; Normalize() çakışan kısayolları düzeltir
+```
+
+## İnceleme odağı (her taşta)
+1. Türkçe `I/İ/ı/i` ve birleşik Unicode (NFC/NFD) — `tr-TR` ve `en-US` kültürlerinde aynı sonuç.
+2. Kod blokları ve satır içi kod içindeki `[[...]]` / `#...` hiçbir yerde (ayrıştırma, yeniden adlandırma, bağlanmamış anma) dokunulmamalı.
+3. Hiçbir işlem kullanıcı metnini kaybetmemeli: bozuk ön bilgi, çok büyük dosya, ikili dosya, eşzamanlı dış değişiklik.
+4. Gizli notlar MCP'nin hiçbir çıktısında (arama, liste, geri bağlantı, hata iletisi) görünmemeli.
+5. Deterministik sıralama: aynı ad, eşit puan, aynı zaman damgası.
+
+## 1. Çözüm, ayrıştırıcı ve dizin
+**Dosyalar:** `Iplik.sln`; `Iplik.Core/Text/`, `Parsing/`, `Index/`, `Search/`; `Iplik.Tests/*Tests.cs`; `Iplik.Tests/Data/ornek-kasa/` (≥ 40 not: alt klasörler, aynı ad, takma ad, hayalet, kod bloğu, Türkçe adlar, ön bilgili/ön bilgisiz) ve `Data/beklenen-baglantilar.tsv`.
+- [x] SDK kontrolü, çözüm + Core + Tests (`net8.0`, nullable, uyarılar hata). *(Claude, 1 Aralık 2026: SDK 8.0.428; Release build 0 uyarı/0 hata; henüz test yok.)*
+- [ ] `TurkishText` + testleri (iki kültürde).
+- [ ] `NoteParser`: ön bilgi, başlıklar, wiki/markdown/gömme bağlantılar, etiketler, görevler; kod bloğu/satır içi kod dışlama. Önce kırmızı testler.
+- [ ] `VaultIndex.Build` (`IVaultSource` soyutlaması: bellek ve disk), bağlantı çözümü, geri bağlantılar, bağlanmamış anmalar, hayaletler.
+- [ ] Fikstür kasada bağlantı sayıları beklenen tabloyla birebir.
+- [ ] `SearchQuery` + `VaultSearch` + `QuickSwitcher`; 5.000 üretilmiş notla p95 ölçümü test çıktısına.
+- [ ] `docs/CONTRACT.md` ilk sürümü; build/test/commit.
+
+## 2. Yazma, güvenlik, artımlı güncelleme, ayarlar
+**Dosyalar:** `Iplik.Core/Writing/`, `Paths/`, `Journal/`, `Settings/`, `Privacy/`, `Cache/`.
+- [ ] `VaultPaths.TryResolve` + en az 30 satırlık kaçış denemesi tablosu (`..`, mutlak, UNC, `:`, `CON`, uzun yol, sembolik bağlantı fikstürü).
+- [ ] `VaultWriter`: atomik yazma, satır sonu/BOM koruma, `Create` üzerine yazmaz, `Append` (başlık altına), `%LocalAppData%` sürüm yedeği (enjekte edilen dizine).
+- [ ] `RenamePlanner`: tüm bağlantı biçimleri, takma adlı ve başlıklı bağlantılar, klasör taşıma; kod blokları değişmez; tek işlemde uygula + geri al.
+- [ ] Çöp + işlem günlüğü (`.iplik/gunluk.json`), `PurgeTrash`, `Undo`.
+- [ ] `snapshot.Apply` artımlı güncelleme (oluştur/değiştir/sil/yeniden adlandır) — tam yeniden kurulumla aynı sonucu verdiği rastgele işlem dizisi testi.
+- [ ] Dizin önbelleği (sürümlü ikili biçim; bozuksa yok sayılır).
+- [ ] `IplikSettings` (+ `ClaudeVisibility`), `snapshot.WithoutHidden`.
+- [ ] CONTRACT güncelle; build/test/commit.
+
+## 3. İplik MCP sunucusu
+**Dosyalar:** `Iplik.Mcp/` (konsol), `Iplik.Tests/Mcp/`.
+- [ ] `ModelContextProtocol` paketinin güncel kararlı sürümü (README'de sürüm yazılır), stdio taşıması, günlük yalnız stderr + `mcp.log`.
+- [ ] Okuma araçları: `notlari_ara`, `notu_oku`, `not_listesi`, `baglantilar`, `etiketler`, `bugunun_notu`, `proje_baglami`.
+- [ ] Yazma araçları yalnız ayar açıkken listelenir: `not_olustur`, `nota_ekle`, `gunluge_ekle` (hepsi `VaultWriter` üzerinden, kaynak `claude`).
+- [ ] Araç açıklamaları Türkçe ve Claude'un doğru kullanacağı kadar net (parametre örnekleriyle).
+- [ ] Uçtan uca stdio testi (süreç başlat, `initialize`, `tools/list`, `tools/call`); gizlilik sızıntı testi (her araç × gizli not); stdout temizliği.
+- [ ] `--sina` kipi; README'ye Claude Code ve Claude Desktop kurulumu; build/test/commit.
+
+## 4. Ana pencere: kasa, düzenleyici, kenar panelleri
+**Dosyalar:** `Iplik.App/` (WPF, `net8.0-windows`, Per-Monitor-V2 manifest), `Iplik.App.Tests/`.
+- [ ] İlk açılışta kasa seçimi; arka planda dizinleme + ilerleme; tek örnek + tepsi.
+- [ ] Kasa ağacı (sanallaştırılmış), etiket listesi, sekmeler, düzenleyici renklendirme (görünür satırlar için, yazmayı geciktirmeden), `Ctrl+Tık` bağlantı, `Ctrl+E` okuma görünümü.
+- [ ] `[[` ve `#` otomatik tamamlama, `Ctrl+O` hızlı geçiş, `Ctrl+Shift+F` arama paneli.
+- [ ] Sağ panel: geri bağlantılar, bağlanmamış anmalar (tek tıkla bağla), giden bağlantılar, başlıklar.
+- [ ] Otomatik kayıt (debounce, sahte zamanlayıcıyla test), dış değişiklik şeridi ve fark görünümü, izleyici taşması.
+- [ ] Arayüz testleri; build/test/commit.
+
+## 5. Not işlemleri, bugünün notu, hızlı yakalama, ayarlar
+- [ ] Yeni/yeniden adlandır (önizlemeli onay)/taşı/sil → çöp; Çöp görünümü; "Son işlemi geri al"; "Claude'un son değişiklikleri".
+- [ ] Bugünün notu, şablonlar, yer tutucular.
+- [ ] Genel kısayol ile hızlı yakalama kutusu; tam ekran oyun davranışı.
+- [ ] Ayarlar penceresi (Claude sekmesi: yazma izni, kapalı klasörler, kopyalanabilir kurulum komutları, "Bağlantıyı sına"); Windows ile başlat.
+- [ ] Arayüz testleri; build/test/commit.
+
+## 6. Kozmos
+- [ ] Core `GraphModel` + `ForceLayout` (Barnes–Hut veya ızgara yaklaşımı; 2.000 düğüm ≤ 1 sn hedefi; deterministik test).
+- [ ] WPF `DrawingVisual` çizimi, kaydır/yakınlaştır/sürükle, üzerine gelme, tıkla aç; yerel/tüm kasa; filtreler.
+- [ ] Ölçüm + testler; build/test/commit.
+
+## 7. Ölçüm ve v1 bitişi
+- [ ] 5.000 notluk üretilmiş kasa betiği (proje içine, `work/` altına üretir); SPEC'teki tüm ölçümler README'ye.
+- [ ] Özgün ikon (`Dev\ikonlar\iplik.ico` varsa onu kullan), `docs/MANUEL-TEST.md`, README "Varsayımlar".
+- [ ] SPEC bitiş ölçütlerini tek tek denetle; build/test/commit; push yok.

@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iplik.Core", "Iplik.Core\Iplik.Core.csproj", "{338AD3AD-B8CF-4943-90BD-2A07412FB528}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iplik.Tests", "Iplik.Tests\Iplik.Tests.csproj", "{3E349A4A-9120-4914-A569-767E755793AD}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{338AD3AD-B8CF-4943-90BD-2A07412FB528}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{338AD3AD-B8CF-4943-90BD-2A07412FB528}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{338AD3AD-B8CF-4943-90BD-2A07412FB528}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{338AD3AD-B8CF-4943-90BD-2A07412FB528}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3E349A4A-9120-4914-A569-767E755793AD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3E349A4A-9120-4914-A569-767E755793AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3E349A4A-9120-4914-A569-767E755793AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3E349A4A-9120-4914-A569-767E755793AD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
