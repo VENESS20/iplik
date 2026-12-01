@@ -1,0 +1,63 @@
+# Elle hazırlandı (algoritmadan türetilmedi). kaynak<TAB>hedef<TAB>adet. "?" = hayalet (çözülemeyen hedef).
+Ana Sayfa.md	Projeler/İplik/Bağlam.md	1
+Ana Sayfa.md	Projeler/OyunPort/Bağlam.md	1
+Ana Sayfa.md	Günlük/2026-12-01.md	1
+Ana Sayfa.md	Günlük/2026-12-02.md	1
+Ana Sayfa.md	Kavramlar/Zettelkasten.md	1
+Ana Sayfa.md	Kavramlar/Bağlantılı Düşünme.md	1
+Ana Sayfa.md	?Okuma Listesi	1
+README.md	Ana Sayfa.md	3
+Projeler/İplik/Bağlam.md	Projeler/İplik/Kararlar.md	1
+Projeler/İplik/Bağlam.md	Projeler/İplik/Yapılacaklar.md	1
+Projeler/İplik/Bağlam.md	Kavramlar/Zettelkasten.md	1
+Projeler/İplik/Bağlam.md	Kişiler/Emre.md	1
+Projeler/İplik/Kararlar.md	Projeler/İplik/Bağlam.md	1
+Projeler/İplik/Kararlar.md	Kavramlar/MCP Güvenliği.md	1
+Projeler/İplik/Yapılacaklar.md	Projeler/İplik/Kararlar.md	1
+Projeler/OyunPort/Bağlam.md	Kişiler/Emre.md	1
+Projeler/OyunPort/Bağlam.md	Projeler/OyunPort/Toplantı Notları.md	1
+Projeler/OyunPort/Bağlam.md	Projeler/İplik/Bağlam.md	1
+Projeler/OyunPort/Toplantı Notları.md	Projeler/OyunPort/Bağlam.md	1
+Projeler/OyunPort/Toplantı Notları.md	Projeler/İplik/Kararlar.md	1
+Projeler/OyunPort/Toplantı Notları.md	Kavramlar/Bağlantılı Düşünme.md	1
+Kişiler/Emre.md	Projeler/OyunPort/Bağlam.md	2
+Kişiler/Ayşe.md	Kişiler/Ayşe.md	3
+Kişiler/İsmail.md	Kişiler/İsmail.md	3
+Kavramlar/Zettelkasten.md	Kavramlar/Bağlantılı Düşünme.md	1
+Kavramlar/Zettelkasten.md	?Okuma Listesi	1
+Kavramlar/Zettelkasten.md	?Luhmann	1
+Kavramlar/Bağlantılı Düşünme.md	Kavramlar/Zettelkasten.md	1
+Kavramlar/MCP Güvenliği.md	Projeler/İplik/Kararlar.md	1
+Kavramlar/Kod Örnekleri.md	Kavramlar/Zettelkasten.md	1
+Kavramlar/Kod Örnekleri.md	?Girintili	1
+Kavramlar/Türkçe Karakterler.md	?şçğüöı	2
+Kavramlar/Türkçe Karakterler.md	Kavramlar/Çay.md	2
+Kavramlar/Türkçe Karakterler.md	Kavramlar/Cay.md	1
+Kavramlar/Çay.md	?Kahve	1
+Kavramlar/Bozuk Ön Bilgi.md	Kavramlar/Zettelkasten.md	1
+Kavramlar/BOM.md	Kavramlar/Zettelkasten.md	1
+Kavramlar/Markdown Bağlantıları.md	Kavramlar/Zettelkasten.md	3
+Kavramlar/Markdown Bağlantıları.md	Kavramlar/Çay.md	1
+Kavramlar/Markdown Bağlantıları.md	?Olmayan	1
+Günlük/2026-12-01.md	Projeler/İplik/Bağlam.md	1
+Günlük/2026-12-01.md	Kavramlar/Zettelkasten.md	1
+Günlük/2026-12-02.md	Günlük/2026-12-01.md	1
+Günlük/2026-12-02.md	Projeler/İplik/Bağlam.md	1
+Günlük/2026-12-02.md	Projeler/İplik/Yapılacaklar.md	1
+Günlük/2026-11-01.md	Ana Sayfa.md	1
+Günlük/2026-11-02.md	Ana Sayfa.md	1
+Günlük/2026-11-03.md	Ana Sayfa.md	1
+Günlük/2026-11-04.md	Ana Sayfa.md	1
+Günlük/2026-11-05.md	Ana Sayfa.md	1
+Günlük/2026-11-06.md	Ana Sayfa.md	1
+Günlük/2026-11-07.md	Ana Sayfa.md	1
+Günlük/2026-11-08.md	Ana Sayfa.md	1
+Günlük/2026-11-09.md	Ana Sayfa.md	1
+Günlük/2026-11-10.md	Ana Sayfa.md	1
+Günlük/2026-11-11.md	Ana Sayfa.md	1
+Günlük/2026-11-12.md	Ana Sayfa.md	1
+Günlük/2026-11-13.md	Ana Sayfa.md	1
+Günlük/2026-11-14.md	Ana Sayfa.md	1
+Özel/Şifreler.md	Ana Sayfa.md	1
+Arşiv/Eski Fikir.md	Kavramlar/Zettelkasten.md	4
+Arşiv/Ana Sayfa.md	Arşiv/Ana Sayfa.md	1

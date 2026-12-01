@@ -1,6 +1,6 @@
 # Antigravity'ye (veya Codex'e) verilecek
 
-Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve derlenen boş çözüm iskeletini (`Iplik.Core`, `Iplik.Tests`) hazırladı. Henüz kod yok. `docs/CONTRACT.md` 1. ve 2. taşta yazılacak.
+Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1. taşı** yazdı. 1. taş ayrıştırıcı, dizin, arama ve hızlı geçişten oluşuyor. Derlendi ve test edildi: 89/89. API `docs/CONTRACT.md` içinde. Sıradaki iş **2. taş**.
 
 Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Önce `kur.bat`'ı çalıştır (SDK kontrolü + derleme + test). Sonra aşağıdaki iki mesajdan birini kullan.
 
@@ -9,7 +9,7 @@ Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Ö
 ```
 Bu projede docs/SPEC.md ve docs/PLAN.md dosyalarını baştan sona oku. Önkoşulu kontrol et (`dotnet --list-sdks`, .NET 8 yoksa dur ve söyle). Çalıştığın klasör projenin kökü, dışına dokunma.
 
-PLAN.md'deki kilometre taşlarını sırayla uygula. Şimdilik yalnız 1. taşı bitir: Türkçe metin katlama, NoteParser (ön bilgi, başlıklar, [[wiki]]/markdown/gömme bağlantılar, etiketler, görevler; kod bloğu ve satır içi kod içindekiler YOK SAYILIR), VaultIndex (bağlantı çözümü, geri bağlantılar, bağlanmamış anmalar, hayaletler), arama ve hızlı geçiş eşleştiricisi, ≥ 40 notluk Iplik.Tests/Data/ornek-kasa fikstürü ve elle hazırlanmış beklenen bağlantı tablosu. Önce kırmızı testleri yaz ve kırmızı olduklarını gör, sonra uygula. Türkçe testler tr-TR ve en-US kültürlerinde aynı sonucu vermeli. Core'a WPF/Win32 bağımlılığı EKLEME. API'yi PLAN.md'deki "Planlanan Core API"ye yakın tut; değiştirirsen nedenini yaz. Bitince docs/CONTRACT.md'yi yaz.
+PLAN.md'deki kilometre taşlarını sırayla uygula. 1. taş bitti. Önce docs/CONTRACT.md'yi oku, mevcut Core API'sini ve testlerini bozma. Şimdilik yalnız 2. taşı bitir. 2. taşın içeriği: VaultPaths.TryResolve ve kaçış tablosu; VaultWriter (atomik yazma, satır sonu/BOM koruma, Create üzerine yazmaz, Append); RenamePlanner (kod blokları değişmez, tek adımda geri alınır); çöp ve işlem günlüğü; snapshot.Apply ile artımlı güncelleme (tam yeniden kurulumla aynı sonucu verdiği rastgele işlem dizisi testi); dizin önbelleği; IplikSettings; WithoutHidden. Önce kırmızı testleri yaz ve kırmızı olduklarını gör, sonra uygula. Türkçe testler tr-TR ve en-US kültürlerinde aynı sonucu vermeli. Core'a WPF/Win32 bağımlılığı EKLEME. API'yi PLAN.md'deki "Planlanan Core API"ye yakın tut, değiştirirsen nedenini yaz. Bitince docs/CONTRACT.md'yi güncelle.
 
 Taş bitince: `dotnet build -c Release` (0 hata, 0 uyarı) ve `dotnet test` çalıştır, geçince Türkçe commit at (yalnız kendi dosyaların), PLAN.md'de biten kutuları işaretle, bana kısa rapor ver (ne yapıldı, ölçümler, neye dikkat etmeliyim) ve geri bildirim bekle. Testi sırf geçsin diye gevşetme.
 

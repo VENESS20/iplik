@@ -65,12 +65,19 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 ## 1. Çözüm, ayrıştırıcı ve dizin
 **Dosyalar:** `Iplik.sln`; `Iplik.Core/Text/`, `Parsing/`, `Index/`, `Search/`; `Iplik.Tests/*Tests.cs`; `Iplik.Tests/Data/ornek-kasa/` (≥ 40 not: alt klasörler, aynı ad, takma ad, hayalet, kod bloğu, Türkçe adlar, ön bilgili/ön bilgisiz) ve `Data/beklenen-baglantilar.tsv`.
 - [x] SDK kontrolü, çözüm + Core + Tests (`net8.0`, nullable, uyarılar hata). *(Claude, 1 Aralık 2026: SDK 8.0.428; Release build 0 uyarı/0 hata; henüz test yok.)*
-- [ ] `TurkishText` + testleri (iki kültürde).
-- [ ] `NoteParser`: ön bilgi, başlıklar, wiki/markdown/gömme bağlantılar, etiketler, görevler; kod bloğu/satır içi kod dışlama. Önce kırmızı testler.
-- [ ] `VaultIndex.Build` (`IVaultSource` soyutlaması: bellek ve disk), bağlantı çözümü, geri bağlantılar, bağlanmamış anmalar, hayaletler.
-- [ ] Fikstür kasada bağlantı sayıları beklenen tabloyla birebir.
-- [ ] `SearchQuery` + `VaultSearch` + `QuickSwitcher`; 5.000 üretilmiş notla p95 ölçümü test çıktısına.
-- [ ] `docs/CONTRACT.md` ilk sürümü; build/test/commit.
+- [x] `TurkishText` + testleri (iki kültürde).
+- [x] `NoteParser`: ön bilgi, başlıklar, wiki/markdown/gömme bağlantılar, etiketler, görevler; kod bloğu/satır içi kod dışlama. Önce kırmızı testler.
+- [x] `VaultIndex.Build` (`IVaultSource` soyutlaması: bellek ve disk), bağlantı çözümü, geri bağlantılar, bağlanmamış anmalar, hayaletler.
+- [x] Fikstür kasada bağlantı sayıları beklenen tabloyla birebir.
+- [x] `SearchQuery` + `VaultSearch` + `QuickSwitcher`; 5.000 üretilmiş notla p95 ölçümü test çıktısına.
+- [x] `docs/CONTRACT.md` ilk sürümü; build/test/commit.
+
+**1. taş kaydı (Claude, 1 Aralık 2026):**
+- Release build 0 uyarı / 0 hata. `dotnet test` **89/89** geçti.
+- Örnek kasa: 42 not ve 62 satırlık elle hazırlanmış bağlantı tablosu. `tr-TR`, `en-US` ve değişmez kültürde birebir aynı sonuç.
+- 5.000 notta arama p95 ≈ 11 ms. Ayrıntılar `docs/CONTRACT.md` içinde.
+- Yöntem notu: testler kodla birlikte yazıldı. Önce kırmızı olarak çalıştırılmadılar. İlk koşuda 2 test kırmızıydı, ikisi de test hatasıydı (ordinal sırada `İ` > `O`; etiket anahtarında `ı` → `i` katlaması). Testler düzeltildi, eşik gevşetilmedi.
+- Karar: aynı adlı notlarda önce kaynakla aynı klasör seçilir (Obsidian uyumu). SPEC 6. madde buna göre güncellendi.
 
 ## 2. Yazma, güvenlik, artımlı güncelleme, ayarlar
 **Dosyalar:** `Iplik.Core/Writing/`, `Paths/`, `Journal/`, `Settings/`, `Privacy/`, `Cache/`.

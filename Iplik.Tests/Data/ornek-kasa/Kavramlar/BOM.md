@@ -1,0 +1,4 @@
+﻿# BOM
+
+[[Zettelkasten]]
+#bom
