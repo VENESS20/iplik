@@ -3,7 +3,12 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** Geliştirme aşamasında. 1. taş tamam: çekirdekte ayrıştırıcı, dizin, bağlantı çözümü, arama ve hızlı geçiş var, 89 test geçiyor. Arayüz ve MCP sunucusu henüz yok. Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek API](docs/CONTRACT.md)
+> **Durum:** Geliştirme aşamasında. Çekirdek tamam (1. ve 2. taş), 201 test geçiyor. Çekirdekte şunlar var:
+> - ayrıştırıcı, dizin, bağlantı çözümü, arama, hızlı geçiş
+> - güvenli yazma, bağlantıları güncelleyen yeniden adlandırma, çöp, geri alma
+> - artımlı güncelleme, önbellek, ayarlar
+>
+> Arayüz ve MCP sunucusu henüz yok. Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek API](docs/CONTRACT.md)
 
 ## Planlanan özellikler (v1)
 

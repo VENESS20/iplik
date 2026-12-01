@@ -1,6 +1,7 @@
-# Çekirdek (Core) sözleşmesi — 1. taş
+# Çekirdek (Core) sözleşmesi — 1. ve 2. taş
 
-`Iplik.Core` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 89/89 test). Core WPF/Win32'ye bağımlı değildir. Bütün türler değişmezdir veya saf işlevdir; `VaultSnapshot` iş parçacıkları arasında paylaşılabilir.
+`Iplik.Core` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 201/201 test).
+Bu belge iki bölümden oluşur: önce 1. taş (okuma, dizin, arama), sonra 2. taş (yazma, güvenlik, ayarlar). Core WPF/Win32'ye bağımlı değildir. Bütün türler değişmezdir veya saf işlevdir; `VaultSnapshot` iş parçacıkları arasında paylaşılabilir.
 
 ## Kullanım
 
@@ -55,7 +56,7 @@ TurkishText.FoldWithMap(satir, true)                                 // vurgulam
 |---|---|---|
 | `LinkRef.Kind = Wiki/Markdown/Embed` | `LinkRef.Syntax` (`Wiki`/`Markdown`) + `IsEmbed` | `![](x.md)` hem Markdown hem gömmedir. Çözüm kuralı sözdizimine bağlıdır. |
 | `NoteEntry? Resolve(...)` | `Resolve` + `ResolveDetailed` → `LinkResolution(Note, Ambiguous)` | Arayüz belirsizlik uyarısı gösterecek. |
-| `snapshot.Apply(...)`, `WithoutHidden`, yazma API'leri | henüz yok | 2. taş |
+| `snapshot.Apply(...)`, `WithoutHidden`, yazma API'leri | 2. taşta eklendi | aşağıya bakın |
 
 ## Ölçüm (1. taş, 1 Aralık 2026)
 
@@ -74,3 +75,105 @@ TurkishText.FoldWithMap(satir, true)                                 // vurgulam
 - Satır içi kod satırlar arasında sürmez (CommonMark'tan farklı).
 - HTML yorumları (`<!-- -->`) ve Obsidian yorumları (`%% %%`) içindeki bağlantılar sayılır.
 - `UnlinkedMentions` bütün kasayı tarar (ön eleme yapılır). Büyük kasada arayüz bunu arka planda ve tembel çağırmalıdır.
+
+---
+
+# 2. taş: yazma, güvenlik, artımlı güncelleme, ayarlar
+
+## Kullanım
+
+```csharp
+using Iplik.Core.Index;
+using Iplik.Core.Paths;
+using Iplik.Core.Settings;
+using Iplik.Core.Writing;
+
+// Ayarlar (her zaman geçerli nesne; bozuk dosyada varsayılanlar + uyarı)
+var ayar = IplikSettings.Load(ayarYolu, out string? uyari);
+ayar.Save(ayarYolu);                                   // önce Normalize, atomik yazma
+
+// Tek yazma kapısı: App için kaynak "kullanici", MCP için "claude"
+var yazici = new VaultWriter(kasa, yedekKlasoru, JournalSources.User);
+var r = yazici.Save("Klasör/Not.md", metin, expectedModifiedUtc: acilistakiZaman); // dışarıda değiştiyse Conflict
+yazici.Create("Yeni.md", "...");                       // varsa AlreadyExists; ASLA üzerine yazmaz
+yazici.Append("Günlük/2026-12-01.md", "- 10:00 not", underHeading: "Yapılanlar");
+yazici.MoveToTrash("Eski.md");                         // .iplik/cop/Eski.md
+yazici.ListTrash(); yazici.RestoreFromTrash(copYolu); yazici.DeleteForever(copYolu); yazici.PurgeTrash(ayar.TrashRetentionDays);
+yazici.Journal(); yazici.Undo(kayitId); yazici.UndoLast(JournalSources.Claude);
+
+// Yeniden adlandırma: önce plan (önizleme), onaydan sonra uygula
+RenamePlan plan = RenamePlanner.Plan(snapshot, "Eski Ad.md", "Klasör/Yeni Ad");   // ".md" isteğe bağlı
+RenamePlan klasor = RenamePlanner.PlanFolder(snapshot, "Projeler/A", "Arşiv/A");
+// plan.FileCount dosyada plan.LinkCount bağlantı değişecek → kullanıcıya göster
+yazici.Apply(plan);                                    // tek günlük kaydı; Undo ile tamamen geri alınır
+
+// Dış değişiklikler (FileSystemWatcher olayları toplandıktan sonra)
+snapshot = snapshot.Apply(new[] { new VaultChange(VaultChangeKind.Renamed, "Yeni.md", "Eski.md") }, kaynak);
+
+// Önbellek
+var onbellek = File.Exists(onbellekYolu) ? IndexCache.TryLoad(File.OpenRead(onbellekYolu)) : null;
+snapshot = VaultIndex.Build(kaynak, onbellek, ct);     // snapshot.Stats: FilesRead / FilesReused
+IndexCache.Save(snapshot, stream);
+
+// Claude görünümü
+var claudeIcin = snapshot.WithoutHidden(ayar.Claude.ToVisibility());
+
+// Dışarıdan gelen yollar
+if (!VaultPaths.TryResolve(kasa, kullaniciYolu, out SafePath? guvenli, out PathError hata)) { /* reddet */ }
+```
+
+## Güvenlik kuralları (testlerle güvence altında)
+
+- **Tek kapı:** Kasaya yazan her kod `VaultWriter` kullanır. Her yol `VaultPaths.TryResolve` ile doğrulanır. Şunlar reddedilir:
+  - boş yol, mutlak yol, sürücü harfi (`a:b.md` dahil), UNC ve `\\?\` önekli yollar
+  - `..` parçaları
+  - `:` (alternatif veri akışı) ve `<>"|?*`, denetim karakterleri
+  - sonu nokta veya boşlukla biten parçalar
+  - ayrılmış Windows adları (`CON`, `NUL`, `COM1`, `LPT9`, `COM¹`…)
+  - `.` ile başlayan klasör ve dosyalar, `node_modules`
+  - `.md` olmayan dosyalar
+  - kasa dışına çıkan yollar
+  - yol üzerindeki sembolik bağlantı ve bağlantı noktaları (junction)
+- **Atomik yazma:** Aynı klasörde gizli geçici dosyaya (`.ad.xxxx.tmp`) yazılır, sonra `File.Replace` ile yer değiştirilir. Yeni dosyada `File.Move(overwrite: false)` kullanılır, böylece yarış durumunda da üzerine yazılmaz.
+- **Biçim korunur:** Var olan dosyada UTF-8 BOM ve baskın satır sonu (CRLF/LF) korunur. Yeni dosya BOM'suz UTF-8 ve LF'dir.
+- **Silme yok:** `MoveToTrash` notu `.iplik/cop/<aynı yol>` altına taşır; ad çakışırsa ` (2)` eklenir. Oluşturma işleminin geri alınması da notu silmez, çöpe taşır. Kalıcı silme yalnız iki yerde var, ikisi de yalnız çöpteki dosyalara dokunur:
+  - `DeleteForever` (arayüz önce onay almalı)
+  - `PurgeTrash` (saklama süresi dolanlar)
+- **Yedek:** İçerik değiştiren her işlem önce eski baytları kasa dışındaki yedek klasörüne yazar (not başına son 20 sürüm).
+- **İşlem günlüğü:** `.iplik/gunluk.json` (son 200 kayıt) ve `.iplik/cop.json`. Uygulama ve MCP aynı anda yazabildiği için her okuma-değiştirme-yazma `.iplik/kilit` dosya kilidiyle (en çok 5 sn bekleme) yapılır. 20 eşzamanlı yazıcıyla kayıp olmadığı sınandı. Bozuk durum dosyası `*.bozuk-<zaman>` adıyla kenara alınır ve boş başlanır.
+- **Geri alma güvenli:** Her değişiklikte işlem sonrası SHA-256 özeti saklanır. Dosya sonradan değiştiyse geri alma hiçbir şey yapmaz ve `Conflict` döner, sonraki düzenlemeler ezilmez. Özgün konumda yeni bir not varsa `AlreadyExists` döner. Geri alma da günlüğe yazılır; geri almanın kendisi geri alınamaz.
+
+## Yeniden adlandırma kuralları (`RenamePlanner`)
+
+- Taşınan notlara giden bütün bağlantılar ve taşınan notların kendi göreli bağlantıları yeniden yazılır. Yalnız bağlantı aralıkları değişir; kod blokları, ön bilgi ve diğer metin bayt bayt korunur.
+- **Wiki bağlantısı:**
+  - Yalnız adla yazılmışsa ve yeni ad kasada tekse yeni ad yazılır.
+  - Yeni ad başka notta da varsa, ya da bağlantı yol biçimindeyse (`a/b`, `../b`), uzantısız kasa yolu yazılır.
+  - `#başlık`, `|görünen metin` ve `!` (gömme) korunur.
+- **Markdown bağlantısı:** Kaynağa göreli kalır (`../Arşiv/A.md`). `/` ile başlayanlar köke göreli kalır. Boşluk `%20`, parantez `%28`/`%29` olur. Açılı ayraçlı (`<...>`) adres öyle kalır. Başlık parçası ve `"title"` korunur.
+- Takma adla verilen bağlantılara dokunulmaz, çünkü takma ad notla birlikte taşınır.
+- Değişmez (testte 6 senaryo): taşımadan önce X'e çözülen her bağlantı, taşımadan sonra X'in yeni yoluna çözülür. Hayaletler değişmez.
+- `Apply` önce bütün hedefleri ve plandaki metinlerin diskteki metinle aynı olduğunu denetler (`Conflict` / `AlreadyExists`). Sonra düzenlemeleri, ardından taşımaları yapar. Bir adım başarısız olursa yapılanlar geri alınır. Yalnız harf büyüklüğü değişen yeniden adlandırma (`Cay` → `CAY`) desteklenir.
+
+## Artımlı güncelleme ve önbellek
+
+- `VaultSnapshot.Apply(changes, source)` yeni bir görüntü döndürür, eskisi değişmez. Yalnız değişen notlar okunur; bağlantılar bütün kasa için yeniden çözülür. 60 turluk rastgele işlem dizisinde her turda tam yeniden kurulumla birebir aynı sonuç verdi.
+- Yok sayılan yerler (`.obsidian/`, `node_modules/`) ve `.md` olmayan dosyalar için gelen olaylar etkisizdir. Klasör yeniden adlandırma gibi toplu olaylarda veya izleyici taşmasında `VaultIndex.Build` çağrılmalıdır.
+- `IndexCache`: gzip'li ikili biçim, sihirli sayı + sürüm. Yol + boyut + değişme zamanı eşleşirse metin diskten okunmaz. Bozuk, yarım veya başka sürümdeki önbellek `null` döner.
+- Önbellek kasa metnini içerir. Bu yüzden `%LocalAppData%\Iplik\dizin\` altında, kullanıcıya özel bir yerde tutulmalıdır.
+
+## Ayarlar ve Claude görünürlüğü
+
+- `IplikSettings` varsayılanları: `Claude.AllowWrite = false`, `Claude.HiddenFolders = ["Özel"]`, `CaptureHotkey = "Ctrl+Alt+I"`, `TrashRetentionDays = 30`, `DailyFolder = "Günlük"`.
+- `Normalize` sınır dışı ve geçersiz değerleri düzeltir: yazı boyutu 9–40, kasa dışını gösteren klasörler, `/` içeren tarih biçimi, geçersiz kısayol, saklama günü 1–3650, yinelenen veya boş gizli klasörler.
+- `HotkeyGesture`: en az bir Ctrl/Alt/Win + tek tuş (A–Z, 0–9, F1–F24, adlı tuşlar). Biçim: `Ctrl+Alt+Shift+Win+Tuş`.
+- `ClaudeVisibility.IsHidden`: ön bilgide `claude: kapali` olan notlar veya kapalı klasörlerdeki notlar. Klasör eşleşmesi harf büyüklüğüne duyarsızdır ve klasör sınırına bakar (`Özel` ≠ `Özellikler`).
+- `WithoutHidden` sonucunda gizli notlar yokmuş gibi davranılır:
+  - Onlara giden bağlantılar hayalet olur.
+  - Onlardan gelen geri bağlantılar, anmalar ve arama sonuçları görünmez.
+
+## Bilinen sınırlar (2. taş)
+
+- Taşınan bir not, taşınmayan bir nota yalnız adla bağlanıyorsa ve yeni klasörde aynı adlı başka bir not varsa, "önce aynı klasör" kuralı yüzünden bağlantı başka nota dönebilir. Planlayıcı bu durumu henüz algılamıyor.
+- Yeniden adlandırma sonrası boş kalan klasörler silinmez.
+- `DiskVaultSource.GetInfo` yolu çağıranın verdiği harf büyüklüğüyle döndürür. Tam tarama ise diskteki yazılışı kullanır.

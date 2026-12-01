@@ -111,6 +111,71 @@ public sealed class VaultSnapshot
             .ToList();
     }
 
+    /// <summary>Bu görüntü oluşturulurken diskten okunan ve önbellekten alınan not sayıları.</summary>
+    public BuildStats Stats { get; internal set; } = new(0, 0);
+
+    /// <summary>
+    /// Değişiklikleri uygulayıp YENİ bir görüntü döndürür; bu görüntü değişmez. Yalnız değişen notlar yeniden
+    /// okunup ayrıştırılır, bağlantılar bütün kasa için yeniden çözülür (sonuç tam yeniden kurulumla aynıdır).
+    /// Klasör yeniden adlandırma gibi toplu olaylarda <see cref="VaultIndex.Build(IVaultSource, CancellationToken)"/> çağırın.
+    /// </summary>
+    public VaultSnapshot Apply(IReadOnlyList<VaultChange> changes, IVaultSource source, CancellationToken cancellationToken = default)
+    {
+        var map = Notes.ToDictionary(n => n.CaseKeyPath, StringComparer.Ordinal);
+        int read = 0;
+
+        void Remove(string path) => map.Remove(TurkishText.FoldCase(VaultPath.StripNoteExtension(VaultPath.Normalize(path))));
+
+        void Upsert(string path)
+        {
+            Remove(path);
+            var info = source.GetInfo(path);
+            if (info is null)
+            {
+                return;
+            }
+
+            string? text = source.ReadText(info.Path);
+            var entry = new NoteEntry(info, text, NoteParser.Parse(info.Path, text ?? string.Empty));
+            map[entry.CaseKeyPath] = entry;
+            read++;
+        }
+
+        foreach (var change in changes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            switch (change.Kind)
+            {
+                case VaultChangeKind.Deleted:
+                    Remove(change.Path);
+                    break;
+                case VaultChangeKind.Renamed:
+                    if (change.OldPath is not null)
+                    {
+                        Remove(change.OldPath);
+                    }
+
+                    Upsert(change.Path);
+                    break;
+                default:
+                    Upsert(change.Path);
+                    break;
+            }
+        }
+
+        return new VaultSnapshot(map.Values, cancellationToken) { Stats = new BuildStats(read, Math.Max(0, map.Count - read)) };
+    }
+
+    /// <summary>
+    /// Claude'a gösterilecek görünüm: gizli notlar (<c>claude: kapali</c> ve kapalı klasörler) hiç yokmuş gibi
+    /// çıkarılır. Onlara giden bağlantılar hayalet olur, onlardan gelen geri bağlantılar ve anmalar kaybolur.
+    /// </summary>
+    public VaultSnapshot WithoutHidden(ClaudeVisibility rules)
+    {
+        var visible = Notes.Where(n => !rules.IsHidden(n)).ToList();
+        return visible.Count == Notes.Count ? this : new VaultSnapshot(visible, CancellationToken.None) { Stats = Stats };
+    }
+
     /// <summary>Tüm notlar, yola göre sıralı (ordinal).</summary>
     public IReadOnlyList<NoteEntry> Notes { get; }
 
@@ -372,9 +437,17 @@ public static class VaultIndex
 {
     /// <summary>Kaynaktaki tüm notları okuyup ayrıştırır (paralel) ve değişmez bir görüntü döndürür.</summary>
     public static VaultSnapshot Build(IVaultSource source, CancellationToken cancellationToken = default)
+        => Build(source, cache: null, cancellationToken);
+
+    /// <summary>
+    /// <paramref name="cache"/> içinde yolu, boyutu ve değişme zamanı aynı olan notların metni kaynaktan okunmaz.
+    /// Sonuç, önbelleksiz kurulumla aynıdır.
+    /// </summary>
+    public static VaultSnapshot Build(IVaultSource source, IReadOnlyDictionary<string, CachedNote>? cache, CancellationToken cancellationToken = default)
     {
         var files = source.EnumerateNotes(cancellationToken).ToArray();
         var entries = new NoteEntry[files.Length];
+        int reused = 0;
         var options = new ParallelOptions
         {
             CancellationToken = cancellationToken,
@@ -384,11 +457,22 @@ public static class VaultIndex
         Parallel.For(0, files.Length, options, i =>
         {
             var file = files[i];
-            string? text = source.ReadText(file.Path);
+            string? text;
+            if (cache is not null && cache.TryGetValue(file.Path, out var cached)
+                && cached.Length == file.Length && cached.ModifiedTicks == file.ModifiedUtc.Ticks)
+            {
+                text = cached.Text;
+                Interlocked.Increment(ref reused);
+            }
+            else
+            {
+                text = source.ReadText(file.Path);
+            }
+
             var parsed = NoteParser.Parse(file.Path, text ?? string.Empty);
             entries[i] = new NoteEntry(file, text, parsed);
         });
 
-        return new VaultSnapshot(entries, cancellationToken);
+        return new VaultSnapshot(entries, cancellationToken) { Stats = new BuildStats(files.Length - reused, reused) };
     }
 }

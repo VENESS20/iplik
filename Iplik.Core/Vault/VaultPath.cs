@@ -79,6 +79,22 @@ public static class VaultPath
         return string.Join('/', parts);
     }
 
+    /// <summary><paramref name="fromFolder"/> klasöründen <paramref name="toPath"/> yoluna göreli yol ("../a/b.md").</summary>
+    public static string Relative(string fromFolder, string toPath)
+    {
+        var from = fromFolder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var to = toPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        int common = 0;
+        while (common < from.Length && common < to.Length - 1
+               && string.Equals(Text.TurkishText.FoldCase(from[common]), Text.TurkishText.FoldCase(to[common]), StringComparison.Ordinal))
+        {
+            common++;
+        }
+
+        var parts = Enumerable.Repeat("..", from.Length - common).Concat(to.Skip(common));
+        return string.Join('/', parts);
+    }
+
     /// <summary>Wiki bağlantısındaki hedef ek dosya mı (resim, PDF…)? Ek dosyalar not bağlantısı sayılmaz.</summary>
     public static bool IsAttachment(string target)
     {

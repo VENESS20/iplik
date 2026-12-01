@@ -171,6 +171,21 @@ public static partial class NoteParser
         return new ParsedNote(normalizedPath, name, frontmatter, headings, links, attachments, tags, tasks, excluded, lineStarts);
     }
 
+    /// <summary>Markdown bağlantı metninde (<c>[a](url "başlık")</c>) URL kısmının aralığı (açılı ayraçlar dahil).</summary>
+    internal static bool TryGetMarkdownUrl(string linkText, out int start, out int length)
+    {
+        var m = MarkdownLinkRegex().Match(linkText);
+        if (!m.Success || m.Index != 0)
+        {
+            start = length = 0;
+            return false;
+        }
+
+        start = m.Groups[3].Index;
+        length = m.Groups[3].Length;
+        return true;
+    }
+
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
     private static string Unescape(string s)

@@ -13,6 +13,9 @@ public interface IVaultSource
 
     /// <summary>Notun metni; okunamıyorsa, çok büyükse veya ikili dosyaysa <c>null</c>.</summary>
     string? ReadText(string relativePath);
+
+    /// <summary>Tek notun bilgisi; yoksa, not değilse veya yok sayılan yerdeyse <c>null</c>.</summary>
+    VaultFileInfo? GetInfo(string relativePath);
 }
 
 /// <summary>Testler ve üretilmiş kasalar için bellek içi kaynak.</summary>
@@ -33,8 +36,23 @@ public sealed class MemoryVaultSource : IVaultSource
             .OrderBy(f => f.Path, StringComparer.Ordinal)
             .ToList();
 
+    public bool Remove(string path) => _files.Remove(VaultPath.Normalize(path));
+
     public string? ReadText(string relativePath)
         => _files.TryGetValue(VaultPath.Normalize(relativePath), out var f) ? f.Text : null;
+
+    public VaultFileInfo? GetInfo(string relativePath)
+    {
+        string p = VaultPath.Normalize(relativePath);
+        if (!VaultPath.HasNoteExtension(p) || DiskVaultSource.IsIgnoredPath(p) || !_files.TryGetValue(p, out var f))
+        {
+            return null;
+        }
+
+        // Sözlük büyük/küçük harf duyarsız; kayıtlı yazılışı döndür.
+        string actual = _files.Keys.First(k => string.Equals(k, p, StringComparison.OrdinalIgnoreCase));
+        return new VaultFileInfo(actual, f.Text.Length, f.Modified);
+    }
 }
 
 /// <summary>
@@ -128,6 +146,39 @@ public sealed class DiskVaultSource : IVaultSource
 
         result.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return result;
+    }
+
+    public VaultFileInfo? GetInfo(string relativePath)
+    {
+        string rel = VaultPath.Normalize(relativePath);
+        if (!VaultPath.HasNoteExtension(rel) || IsIgnoredPath(rel))
+        {
+            return null;
+        }
+
+        string full = Path.GetFullPath(Path.Combine(_root, rel.Replace('/', Path.DirectorySeparatorChar)));
+        string rootWithSep = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var fi = new FileInfo(full);
+        if (!fi.Exists || fi.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            return null;
+        }
+
+        // Yol üzerindeki klasörler bağlantı noktası olmamalı (tam taramayla aynı sonuç).
+        for (var dir = fi.Directory; dir is not null && dir.FullName.Length > _root.Length; dir = dir.Parent)
+        {
+            if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return null;
+            }
+        }
+
+        return new VaultFileInfo(rel, fi.Length, fi.LastWriteTimeUtc);
     }
 
     public string? ReadText(string relativePath)

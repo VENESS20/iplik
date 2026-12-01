@@ -80,15 +80,27 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 - Karar: aynı adlı notlarda önce kaynakla aynı klasör seçilir (Obsidian uyumu). SPEC 6. madde buna göre güncellendi.
 
 ## 2. Yazma, güvenlik, artımlı güncelleme, ayarlar
-**Dosyalar:** `Iplik.Core/Writing/`, `Paths/`, `Journal/`, `Settings/`, `Privacy/`, `Cache/`.
-- [ ] `VaultPaths.TryResolve` + en az 30 satırlık kaçış denemesi tablosu (`..`, mutlak, UNC, `:`, `CON`, uzun yol, sembolik bağlantı fikstürü).
-- [ ] `VaultWriter`: atomik yazma, satır sonu/BOM koruma, `Create` üzerine yazmaz, `Append` (başlık altına), `%LocalAppData%` sürüm yedeği (enjekte edilen dizine).
-- [ ] `RenamePlanner`: tüm bağlantı biçimleri, takma adlı ve başlıklı bağlantılar, klasör taşıma; kod blokları değişmez; tek işlemde uygula + geri al.
-- [ ] Çöp + işlem günlüğü (`.iplik/gunluk.json`), `PurgeTrash`, `Undo`.
-- [ ] `snapshot.Apply` artımlı güncelleme (oluştur/değiştir/sil/yeniden adlandır) — tam yeniden kurulumla aynı sonucu verdiği rastgele işlem dizisi testi.
-- [ ] Dizin önbelleği (sürümlü ikili biçim; bozuksa yok sayılır).
-- [ ] `IplikSettings` (+ `ClaudeVisibility`), `snapshot.WithoutHidden`.
-- [ ] CONTRACT güncelle; build/test/commit.
+**Dosyalar:** `Iplik.Core/Paths/`, `Writing/`, `Settings/`, `Index/IndexSupport.cs` (gerçekleşen yerleşim).
+- [x] `VaultPaths.TryResolve` + en az 30 satırlık kaçış denemesi tablosu (`..`, mutlak, UNC, `:`, `CON`, uzun yol, sembolik bağlantı fikstürü).
+- [x] `VaultWriter`: atomik yazma, satır sonu/BOM koruma, `Create` üzerine yazmaz, `Append` (başlık altına), `%LocalAppData%` sürüm yedeği (enjekte edilen dizine).
+- [x] `RenamePlanner`: tüm bağlantı biçimleri, takma adlı ve başlıklı bağlantılar, klasör taşıma; kod blokları değişmez; tek işlemde uygula + geri al.
+- [x] Çöp + işlem günlüğü (`.iplik/gunluk.json`), `PurgeTrash`, `Undo`.
+- [x] `snapshot.Apply` artımlı güncelleme (oluştur/değiştir/sil/yeniden adlandır) — tam yeniden kurulumla aynı sonucu verdiği rastgele işlem dizisi testi.
+- [x] Dizin önbelleği (sürümlü ikili biçim; bozuksa yok sayılır).
+- [x] `IplikSettings` (+ `ClaudeVisibility`), `snapshot.WithoutHidden`.
+- [x] CONTRACT güncelle; build/test/commit.
+
+**2. taş kaydı (Claude, 1 Aralık 2026):**
+- Release build 0 uyarı / 0 hata. `dotnet test` **201/201** geçti (1. taşın 89 testi dahil).
+- Yol güvenliği: 45 satırlık reddetme tablosu ve 9 güvenli yol. Bağlantı noktası (junction) testi gerçek bir junction oluşturarak çalıştı.
+- Yeniden adlandırma doğrulaması: "taşımadan önce X'e giden her bağlantı, sonra X'in yeni yoluna gider" değişmezi örnek kasada 6 senaryoda sınandı (not, klasör, kendi göreli bağlantıları, ad çakışması, takma ad, yalnız harf büyüklüğü). Geri alma bütün kasayı bayt bayt eski hâline getiriyor.
+- Artımlı güncelleme: 60 tur rastgele oluştur/değiştir/sil/yeniden adlandır dizisi; her turda tam yeniden kurulumla birebir aynı sonuç.
+- Yöntem notu: testler yine kodla birlikte yazıldı, önce kırmızı olarak çalıştırılmadı. İlk koşuda 3 sorun çıktı:
+  - Testte uyumsuz bir `Task.WaitAll` vardı (xUnit kuralı derlemeyi durdurdu). Test `async` yapıldı.
+  - Bir test beklentisi yanlıştı: `a:b.md` Windows'ta sürücüye göreli yoldur ve kod onu doğru olarak reddediyordu.
+  - Test temizliği junction'ı silemiyordu. Temizlik kodu düzeltildi.
+  Hiçbir eşik veya beklenti gevşetilmedi.
+- Kararlar ve sınırlar `docs/CONTRACT.md` içinde.
 
 ## 3. İplik MCP sunucusu
 **Dosyalar:** `Iplik.Mcp/` (konsol), `Iplik.Tests/Mcp/`.
