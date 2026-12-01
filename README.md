@@ -3,12 +3,8 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** Geliştirme aşamasında. Çekirdek tamam (1. ve 2. taş), 201 test geçiyor. Çekirdekte şunlar var:
-> - ayrıştırıcı, dizin, bağlantı çözümü, arama, hızlı geçiş
-> - güvenli yazma, bağlantıları güncelleyen yeniden adlandırma, çöp, geri alma
-> - artımlı güncelleme, önbellek, ayarlar
->
-> Arayüz ve MCP sunucusu henüz yok. Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek API](docs/CONTRACT.md)
+> **Durum:** Geliştirme aşamasında. Çekirdek (1.–2. taş) ve Claude için MCP sunucusu (3. taş) hazır, 224 test geçiyor. Arayüz (WPF) henüz yok.
+> Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek ve MCP API](docs/CONTRACT.md)
 
 ## Planlanan özellikler (v1)
 
@@ -21,21 +17,87 @@ Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur 
 - **Asla veri kaybı yok:** Atomik kayıt, çöp klasörü, işlem günlüğü ve geri alma. Dışarıda değişen dosyalar algılanır.
 - **Oyun dostu hafiflik:** Boştayken CPU ≈ %0, sürekli zamanlayıcı yok. Tam ekran oyun sırasında hiçbir pencere üste çıkmaz.
 
-## Claude ile kullanım
+## Claude ile kullanım (MCP)
 
-`Iplik.Mcp.exe` yerelde çalışan bir MCP sunucusudur. Ağa çıkmaz ve uygulamanın açık olmasını gerektirmez.
+`Iplik.Mcp.exe` yerelde çalışan bir stdio MCP sunucusudur. Ağa çıkmaz ve İplik uygulamasının açık olmasını gerektirmez. Notları her çağrıda diskten güncel okur, yani uygulama, Obsidian veya Git ile yapılan değişiklikleri hemen görür.
 
-- **Varsayılan salt okunur:** `notlari_ara`, `notu_oku`, `not_listesi`, `baglantilar`, `etiketler`, `bugunun_notu`, `proje_baglami`.
-- **Yazma isteğe bağlı:** Ayarlar → Claude bölümünden açılır. Açılınca `not_olustur`, `nota_ekle`, `gunluge_ekle` araçları gelir. Silme ve üzerine yazma aracı yoktur.
-- **Gizli notlar:** Ön bilgisinde `claude: kapali` olan notlar ve `Özel/` gibi kapalı klasörler Claude'a hiç görünmez.
+| Araç | Ne yapar |
+|---|---|
+| `notlari_ara` | Türkçe duyarsız tam metin arama (`"ifade"`, `etiket:`, `yol:`, `-hariç`) |
+| `notu_oku` | Notun tamamı veya bir başlığın bölümü (yol ya da adla) |
+| `not_listesi` | Notlar, en yeni önce; klasör veya etiketle süzme |
+| `baglantilar` | Giden bağlantılar, geri bağlantılar, henüz yazılmamış notlar |
+| `etiketler` | Etiketler ve not sayıları |
+| `bugunun_notu` | Bugünün günlük notu |
+| `proje_baglami` | `Projeler/<ad>/Bağlam.md` + projedeki notların listesi |
+| `not_olustur` * | Yeni not; var olanın üzerine **asla** yazmaz |
+| `nota_ekle` * | Notun sonuna veya bir başlığın altına ekler; var olan metni değiştirmez |
+| `gunluge_ekle` * | Bugünün notuna `- SS:dd (Claude) …` satırı |
 
-Kurulum (Claude Code):
+\* Yazma araçları yalnız ayarlarda izin verilirse görünür. Silme, yeniden adlandırma ve üzerine yazma aracı **yoktur**. Claude'un her yazması İplik'in işlem günlüğüne `claude` kaynağıyla girer ve geri alınabilir.
 
-```powershell
-claude mcp add iplik -- "C:\yol\Iplik.Mcp.exe" --kasa "C:\Users\<siz>\Documents\Iplik"
-```
+**Gizlilik**
+- Ön bilgisinde `claude: kapali` olan notlar ve kapalı klasörlerdeki notlar (varsayılan: `Özel/`) Claude'a hiç görünmez. Bu notlar aramada, listede ve bağlantılarda yer almaz. Adıyla istense bile, var olmayan bir not gibi "bulunamadı" yanıtı döner.
+- `%LocalAppData%\Iplik\mcp.log` dosyasına yalnız zaman, araç adı, not yolu ve sonuç yazılır. Not içeriği ve arama metni yazılmaz.
 
-Projelerde önerilen düzen: `Projeler/<ad>/Bağlam.md` dosyasına amaç, kararlar ve açık sorular yazılır. Projenin `CLAUDE.md` dosyasına da şu satır eklenir: "Oturum başında `proje_baglami(<ad>)` çağır, sonunda yapılanları `Projeler/<ad>/Oturumlar/` altına yaz." Böylece Claude her oturumda kaldığı yerden devam eder.
+### Kurulum
+
+1. Derleyin: `dotnet build -c Release`. Sunucu şurada oluşur: `Iplik.Mcp\bin\Release\net8.0\Iplik.Mcp.exe`.
+2. Sınayın. Bu komut kasa özetini ve araç listesini yazdırır:
+
+   ```powershell
+   & "C:\Users\<siz>\Desktop\Dev\iplik\Iplik.Mcp\bin\Release\net8.0\Iplik.Mcp.exe" --kasa "C:\Users\<siz>\Documents\Notlar" --sina
+   ```
+
+3. **Claude Code'a ekleyin.** `--scope user` ile bütün projelerde kullanılabilir:
+
+   ```powershell
+   claude mcp add --scope user iplik -- "C:\Users\<siz>\Desktop\Dev\iplik\Iplik.Mcp\bin\Release\net8.0\Iplik.Mcp.exe" --kasa "C:\Users\<siz>\Documents\Notlar"
+   ```
+
+4. **Claude Desktop** için `claude_desktop_config.json` dosyasına şunu ekleyin:
+
+   ```json
+   {
+     "mcpServers": {
+       "iplik": {
+         "command": "C:\\Users\\<siz>\\Desktop\\Dev\\iplik\\Iplik.Mcp\\bin\\Release\\net8.0\\Iplik.Mcp.exe",
+         "args": ["--kasa", "C:\\Users\\<siz>\\Documents\\Notlar"]
+       }
+     }
+   }
+   ```
+
+5. **Yazma izni** (isteğe bağlı): Uygulama hazır olunca bu ayar Ayarlar → Claude'dan açılacak. Şimdilik `%AppData%\Iplik\settings.json` dosyasına şunu yazın:
+
+   ```json
+   { "Claude": { "AllowWrite": true, "HiddenFolders": ["Özel"] } }
+   ```
+
+   Yazma araçlarının listelenmesi için Claude oturumunu yeniden başlatın. İzni kapatmak çalışan sunucuda hemen etkili olur.
+
+Seçenekler: `--kasa <klasör>` (verilmezse ayarlardaki kasa kullanılır), `--ayarlar <settings.json>`, `--yedek <klasör>`, `--gunluk <mcp.log>`, `--sina`.
+
+### Projelerde önerilen düzen
+
+- `Projeler/<ad>/Bağlam.md`: amaç, kararlar, açık sorular.
+- `Projeler/<ad>/Oturumlar/`: Claude'un oturum özetleri.
+- Projenin `CLAUDE.md` dosyasına şu satır eklenir: "Oturum başında `proje_baglami("<ad>")` çağır; sonunda yapılanları `not_olustur` ile `Projeler/<ad>/Oturumlar/` altına yaz."
+
+Böylece Claude her oturumda kaldığı yerden devam eder.
+
+## Ölçümler
+
+20 mantıksal çekirdekli geliştirme makinesi, Release, üretilmiş 5.000 not (≈ 8,4 MB):
+
+| Ölçüm | Sonuç | Hedef |
+|---|---|---|
+| Dizinleme (bellekten) | ~250 ms | — |
+| Tam metin arama p95 | ~11 ms | < 50 ms |
+| MCP sunucusu açılışı (diskten) | ~0,5 sn | — |
+| MCP çağrısı (ara/oku/bağlantılar/liste/etiketler) | ortalama 18–25 ms, en kötü < 50 ms | ≤ 200 ms |
+
+Uygulama ölçümleri (açılış, boşta CPU, bellek) 7. taşta eklenecek.
 
 ## Gereksinimler
 
@@ -46,7 +108,7 @@ Projelerde önerilen düzen: `Projeler/<ad>/Bağlam.md` dosyasına amaç, kararl
 
 ```powershell
 dotnet build -c Release
-dotnet test
+dotnet test -c Release
 ```
 
 veya `kur.bat`.
@@ -55,8 +117,8 @@ veya `kur.bat`.
 
 | Proje | Görev |
 |---|---|
-| `Iplik.Core` | Ayrıştırma, dizin, arama, bağlantı grafiği, güvenli yazma (WPF'ye bağımlı değil) |
-| `Iplik.Tests` | Core ve MCP testleri |
+| `Iplik.Core` | Ayrıştırma, dizin, arama, bağlantı grafiği, güvenli yazma, ayarlar (WPF'ye bağımlı değil) |
+| `Iplik.Mcp` | Claude için stdio MCP sunucusu (ModelContextProtocol C# SDK 2.4.0) |
+| `Iplik.Tests` | Core ve MCP testleri (uçtan uca stdio dahil) |
 | `Iplik.App` | WPF arayüzü *(henüz yok)* |
-| `Iplik.Mcp` | Claude için stdio MCP sunucusu *(henüz yok)* |
 | `Iplik.App.Tests` | Arayüz testleri *(henüz yok)* |

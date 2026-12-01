@@ -1,10 +1,11 @@
 # Antigravity'ye (veya Codex'e) verilecek
 
-Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1. ve 2. taşları** yazdı:
+Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1.–3. taşları** yazdı:
 - 1. taş: ayrıştırıcı, dizin, arama
 - 2. taş: güvenli yazma, yeniden adlandırma, çöp, işlem günlüğü, artımlı güncelleme, önbellek, ayarlar
+- 3. taş: Claude için MCP sunucusu
 
-İkisi de derlendi ve test edildi: 201/201. API `docs/CONTRACT.md` içinde. Sıradaki iş **3. taş (MCP sunucusu)**.
+Hepsi derlendi ve test edildi: 224/224. API `docs/CONTRACT.md` içinde. Sıradaki iş **4. taş (WPF arayüzü)**.
 
 Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Önce `kur.bat`'ı çalıştır (SDK kontrolü + derleme + test). Sonra aşağıdaki iki mesajdan birini kullan.
 
@@ -13,14 +14,19 @@ Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Ö
 ```
 Bu projede docs/SPEC.md ve docs/PLAN.md dosyalarını baştan sona oku. Önkoşulu kontrol et (`dotnet --list-sdks`, .NET 8 yoksa dur ve söyle). Çalıştığın klasör projenin kökü, dışına dokunma.
 
-PLAN.md'deki kilometre taşlarını sırayla uygula. 1. ve 2. taşlar bitti. Önce docs/CONTRACT.md'yi oku, mevcut Core API'sini ve testlerini bozma. Şimdilik yalnız 3. taşı (Iplik.Mcp) bitir. Kasaya yazan her şey VaultWriter (kaynak: JournalSources.Claude) üzerinden geçmeli. Claude'un gördüğü her şey snapshot.WithoutHidden(ayarlar.Claude.ToVisibility()) üzerinden gelmeli. Yollar VaultPaths ile doğrulanmalı. Önce kırmızı testleri yaz ve kırmızı olduklarını gör, sonra uygula. Core'a WPF/Win32 bağımlılığı EKLEME. Bitince docs/CONTRACT.md'yi güncelle.
+PLAN.md'deki kilometre taşlarını sırayla uygula. 1.–3. taşlar bitti. Önce docs/CONTRACT.md'yi oku, mevcut Core/Mcp API'sini ve testlerini bozma. Şimdilik yalnız 4. taşı bitir: Iplik.App (WPF, net8.0-windows, Per-Monitor-V2 manifest) + Iplik.App.Tests.
+- Not mantığını arayüzde yeniden yazma. Dizin için VaultIndex/VaultSnapshot (+ IndexCache, Apply) kullan, arama için VaultSearch/QuickSwitcher kullan.
+- Kasaya yazan her şey VaultWriter (kaynak: JournalSources.User) üzerinden geçmeli. Ayarlar için IplikSettings kullan.
+- Yeni bir çekirdek ihtiyacı çıkarsa Core'a ekle, test yaz ve CONTRACT.md'yi güncelle.
+- Önce kırmızı testleri yaz ve kırmızı olduklarını gör, sonra uygula.
+- Core'a WPF/Win32 bağımlılığı EKLEME.
 
 Taş bitince: `dotnet build -c Release` (0 hata, 0 uyarı) ve `dotnet test` çalıştır, geçince Türkçe commit at (yalnız kendi dosyaların), PLAN.md'de biten kutuları işaretle, bana kısa rapor ver (ne yapıldı, ölçümler, neye dikkat etmeliyim) ve geri bildirim bekle. Testi sırf geçsin diye gevşetme.
 
 Kısıtlar: proje klasörü dışına dokunma, push etme, yönetici izni isteme, ağ/telemetri ekleme, testlerde kullanıcının gerçek dosyalarına, %AppData% veya %LocalAppData% klasörlerine dokunma (dizinleri enjekte et), başka uygulamanın adını/kodunu/görselini kopyalama. Arayüz ve belgeler Türkçe.
 ```
 
-Sonraki taşlar için aynı mesajı "Şimdilik yalnız N. taşı bitir" diyerek tekrar gönder. 3. taşta (MCP) şu ek uyarıyı da ekle:
+Sonraki taşlar için aynı mesajı "Şimdilik yalnız N. taşı bitir" diyerek tekrar gönder. MCP sunucusu (3. taş) hazır. Bir taşta `Iplik.Mcp`'ye dokunulacaksa şu uyarıyı da ekle:
 
 ```
 MCP sunucusunda güvenlik pazarlık konusu değil: yazma araçları ayar kapalıyken araç listesinde HİÇ görünmez; silme/üzerine yazma/taşıma aracı yok; claude: kapali notlar ve kapalı klasörler hiçbir araçtan (hata iletileri dahil) sızmaz; yollar kasa dışına çıkamaz; stdout'a MCP dışında tek bayt yazılmaz; mcp.log'a not içeriği ve sorgu metni yazılmaz. Her kural için test yaz. Uçtan uca stdio testi zorunlu.

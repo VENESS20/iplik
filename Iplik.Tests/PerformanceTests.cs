@@ -128,4 +128,49 @@ public class PerformanceTests
         Assert.True(p95 < 250, $"Arama p95 çok yavaş: {p95:F2} ms");
         Assert.True(qsP95 < 250, $"Hızlı geçiş p95 çok yavaş: {qsP95:F2} ms");
     }
+
+    [Fact]
+    public void Mcp_calls_on_5000_notes_on_disk()
+    {
+        using var v = new TempVault();
+        var src = Generate(5000);
+        foreach (var f in src.EnumerateNotes())
+        {
+            v.Write(f.Path, src.ReadText(f.Path)!);
+        }
+
+        var sw = Stopwatch.StartNew();
+        var service = new Iplik.Mcp.VaultService(v.Root, settingsPath: null, v.BackupDir, new Iplik.Mcp.AccessLog(null));
+        long startMs = sw.ElapsedMilliseconds;
+        var tools = new Iplik.Mcp.IplikReadTools(service);
+        tools.Search("kahve"); // ısınma
+
+        var calls = new List<(string Name, double Ms)>();
+        void Time(string name, Action call)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                sw.Restart();
+                call();
+                sw.Stop();
+                calls.Add((name, sw.Elapsed.TotalMilliseconds));
+            }
+        }
+
+        Time("notlari_ara", () => tools.Search("çay şartname"));
+        Time("notu_oku", () => tools.Read("Klasör3/Not 123.md"));
+        Time("baglantilar", () => tools.Links("Klasör3/Not 123.md"));
+        Time("not_listesi", () => tools.List(klasor: "Klasör7"));
+        Time("etiketler", () => tools.Tags());
+
+        _output.WriteLine($"MCP sunucusu açılışı (5.000 not, diskten): {startMs} ms");
+        foreach (var g in calls.GroupBy(c => c.Name))
+        {
+            var ms = g.Select(c => c.Ms).OrderBy(x => x).ToList();
+            _output.WriteLine($"{g.Key}: ortalama {ms.Average():F1} ms, en kötü {ms[^1]:F1} ms");
+        }
+
+        double worst = calls.Max(c => c.Ms);
+        Assert.True(worst < 1000, $"MCP çağrısı çok yavaş: {worst:F1} ms");
+    }
 }

@@ -105,11 +105,27 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 ## 3. İplik MCP sunucusu
 **Dosyalar:** `Iplik.Mcp/` (konsol), `Iplik.Tests/Mcp/`.
 - [ ] `ModelContextProtocol` paketinin güncel kararlı sürümü (README'de sürüm yazılır), stdio taşıması, günlük yalnız stderr + `mcp.log`.
-- [ ] Okuma araçları: `notlari_ara`, `notu_oku`, `not_listesi`, `baglantilar`, `etiketler`, `bugunun_notu`, `proje_baglami`.
-- [ ] Yazma araçları yalnız ayar açıkken listelenir: `not_olustur`, `nota_ekle`, `gunluge_ekle` (hepsi `VaultWriter` üzerinden, kaynak `claude`).
-- [ ] Araç açıklamaları Türkçe ve Claude'un doğru kullanacağı kadar net (parametre örnekleriyle).
-- [ ] Uçtan uca stdio testi (süreç başlat, `initialize`, `tools/list`, `tools/call`); gizlilik sızıntı testi (her araç × gizli not); stdout temizliği.
-- [ ] `--sina` kipi; README'ye Claude Code ve Claude Desktop kurulumu; build/test/commit.
+- [x] Okuma araçları: `notlari_ara`, `notu_oku`, `not_listesi`, `baglantilar`, `etiketler`, `bugunun_notu`, `proje_baglami`.
+- [x] Yazma araçları yalnız ayar açıkken listelenir: `not_olustur`, `nota_ekle`, `gunluge_ekle` (hepsi `VaultWriter` üzerinden, kaynak `claude`).
+- [x] Araç açıklamaları Türkçe ve Claude'un doğru kullanacağı kadar net (parametre örnekleriyle).
+- [x] Uçtan uca stdio testi (süreç başlat, `initialize`, `tools/list`, `tools/call`); gizlilik sızıntı testi (her araç × gizli not); stdout temizliği.
+- [x] `--sina` kipi; README'ye Claude Code ve Claude Desktop kurulumu; build/test/commit.
+
+**3. taş kaydı (Claude, 1 Aralık 2026):**
+- `ModelContextProtocol` 2.4.0 (NuGet'teki en güncel kararlı sürüm, net8.0 hedefi var) ve `Microsoft.Extensions.Hosting` 10.0.14.
+- Release build 0 uyarı / 0 hata. `dotnet test` **224/224** geçti. 23 MCP testi var:
+  - 18'i araçları doğrudan çağırıyor.
+  - 4'ü gerçek `Iplik.Mcp` sürecini stdio üzerinden kullanıyor: SDK istemcisi, ham JSON-RPC satırlarıyla stdout temizliği, `--sina` ve hatalı argümanlar.
+  - 1'i performans ölçümü (5.000 not).
+- Gizlilik sızıntı testi bütün okuma araçlarını bütün görünür notlar ve 10 sorgu üzerinde çalıştırıyor. Gizli notların yolu veya içeriği hiçbir çıktıda geçmiyor.
+- Gizli bir not, var olmayan bir notla aynı "Not bulunamadı: …" yanıtını alıyor. `not_olustur`, gizli yol, gizli not ve var olan not için aynı iletiyi veriyor.
+- 5.000 notluk diskteki kasada MCP çağrıları ortalama 18–25 ms, en kötü < 50 ms (hedef ≤ 200 ms). Sunucu açılışı ~0,5 sn.
+- Testler ilk koşuda geçti. Tek derleme hatası bir null uyarısıydı (`ServerInfo?.Name`).
+- Yöntem notu: testler yine kodla birlikte yazıldı, önce kırmızı olarak çalıştırılmadı.
+- Kararlar:
+  - Yazma araçları sunucu başlarken izin açıksa listelenir.
+  - İzin kapatılırsa çalışan sunucuda her çağrıda yeniden denetlenip hemen reddedilir.
+  - İzni açmak için Claude oturumunun yeniden başlatılması gerekir.
 
 ## 4. Ana pencere: kasa, düzenleyici, kenar panelleri
 **Dosyalar:** `Iplik.App/` (WPF, `net8.0-windows`, Per-Monitor-V2 manifest), `Iplik.App.Tests/`.

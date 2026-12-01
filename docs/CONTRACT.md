@@ -1,7 +1,10 @@
-# Çekirdek (Core) sözleşmesi — 1. ve 2. taş
+# Çekirdek (Core) ve MCP sözleşmesi — 1., 2. ve 3. taş
 
-`Iplik.Core` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 201/201 test).
-Bu belge iki bölümden oluşur: önce 1. taş (okuma, dizin, arama), sonra 2. taş (yazma, güvenlik, ayarlar). Core WPF/Win32'ye bağımlı değildir. Bütün türler değişmezdir veya saf işlevdir; `VaultSnapshot` iş parçacıkları arasında paylaşılabilir.
+`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 224/224 test).
+Bu belge üç bölümden oluşur:
+- 1. taş: okuma, dizin, arama
+- 2. taş: yazma, güvenlik, ayarlar
+- 3. taş: MCP sunucusu Core WPF/Win32'ye bağımlı değildir. Bütün türler değişmezdir veya saf işlevdir; `VaultSnapshot` iş parçacıkları arasında paylaşılabilir.
 
 ## Kullanım
 
@@ -177,3 +180,47 @@ if (!VaultPaths.TryResolve(kasa, kullaniciYolu, out SafePath? guvenli, out PathE
 - Taşınan bir not, taşınmayan bir nota yalnız adla bağlanıyorsa ve yeni klasörde aynı adlı başka bir not varsa, "önce aynı klasör" kuralı yüzünden bağlantı başka nota dönebilir. Planlayıcı bu durumu henüz algılamıyor.
 - Yeniden adlandırma sonrası boş kalan klasörler silinmez.
 - `DiskVaultSource.GetInfo` yolu çağıranın verdiği harf büyüklüğüyle döndürür. Tam tarama ise diskteki yazılışı kullanır.
+
+---
+
+# 3. taş: İplik MCP sunucusu (`Iplik.Mcp`)
+
+## Yapı
+
+| Dosya | Görev |
+|---|---|
+| `Program.cs` | Argümanlar, `--sina`, stdio sunucusu. Günlük yalnız stderr'e gider (Warning ve üstü). |
+| `McpOptions.cs` | `--kasa`, `--ayarlar`, `--yedek`, `--gunluk`, `--sina`. Varsayılanlar `%AppData%\Iplik\settings.json`, `%LocalAppData%\Iplik\yedek`, `%LocalAppData%\Iplik\mcp.log`. |
+| `VaultService.cs` | Her çağrıda diskteki değişiklikleri alır (yol, boyut, zaman farkı → `VaultSnapshot.Apply`). Ayar dosyası değiştiyse yeniden okur. `Visible()` = `Current().WithoutHidden(...)`. |
+| `IplikReadTools.cs` | 7 okuma aracı (`ReadOnly`, `Idempotent`, `OpenWorld = false`). |
+| `IplikWriteTools.cs` | 3 yazma aracı (`Destructive = false`). Yalnız `AllowWrite` açıkken sunucuya eklenir. |
+| `AccessLog` | `mcp.log`: `zaman<TAB>araç<TAB>yol|-<TAB>sonuç`. İçerik ve sorgu yazılmaz. |
+
+## Araç sözleşmesi
+
+- Not, yol (`/`, `\` veya `.md` içeriyorsa) ya da ad (`[[bağlantı]]` kurallarıyla) ile verilebilir. Yollar `VaultPaths.Validate` ile denetlenir ve `.md` yoksa eklenir.
+- Hatalar `McpException` ile döner; istemci bunu `IsError = true` olarak görür. İletiler Türkçedir:
+  - `Not bulunamadı: <girdi>`
+  - `Geçersiz yol (<neden>).`
+  - `Başlık bulunamadı: <başlık>`
+  - `Bu yolda zaten bir not var veya bu yola yazılamaz.`
+  - `Claude'un not yazma izni kapalı (İplik → Ayarlar → Claude).`
+  - `İçerik boş.` / `İçerik çok uzun …`
+- Yanıtlar en çok 100.000 karakterdir; kesilirse sonuna not düşülür. Yazma içeriği de en çok 100.000 karakterdir.
+- `gunluge_ekle` satırı tek satıra indirir. Not yoksa `DailyTemplate` şablonundan (`{{tarih}}`, `{{saat}}`, `{{başlık}}`) ya da `# yyyy-MM-dd` ile oluşturur.
+- `proje_baglami(proje)` yalnız tek klasör adı kabul eder (`/` ve `..` reddedilir). Proje klasörü `ProjectsFolder` (varsayılan `Projeler`) altındadır.
+- Sunucu yönergesi (`ServerInstructions`) Claude'a şunları söyler: proje çalışmasına `proje_baglami` ile başla; gizli notları tahmin etmeye çalışma; yazma açıksa oturum özetini `Oturumlar/` altına yaz.
+
+## Gizlilik kuralları (testlerle güvence altında)
+
+- Claude'a giden her içerik `WithoutHidden` görünümünden gelir. Gizli notlar aramada, listede, etiket sayılarında, geri bağlantılarda, proje bağlamında ve bugünün notunda görünmez.
+- Gizli bir notu adıyla veya yoluyla istemek, var olmayan not ile birebir aynı iletiyi verir.
+- Yazmada gizli klasör, gizli not ve var olan not aynı iletiyi alır; böylece varlık sızmaz. `nota_ekle` gizli nota "bulunamadı" der.
+- Görünür bir notun içindeki `[[Gizli Not]]` metni görünür içeriktir. Bu bağlantı `baglantilar` çıktısında "henüz yazılmamış" olarak listelenir.
+- Stdout'a yalnız JSON-RPC satırları yazılır. Ham satır testi bunu her satırı JSON olarak ayrıştırarak denetler.
+
+## Bilinen sınırlar
+
+- Yazma izni sonradan açılırsa araçların görünmesi için Claude oturumu yeniden başlatılmalıdır. Kapatmak hemen etkilidir.
+- Her çağrı kasayı yeniden listeler. 5.000 notta ~20 ms sürer; çok büyük kasalarda (50.000+) izleyiciye geçilebilir.
+- Sunucu dizin önbelleğini kullanmaz; açılışta kasayı baştan okur (5.000 notta ~0,5 sn).
