@@ -1,0 +1,205 @@
+﻿using System.Windows;
+using System.Windows.Threading;
+using Iplik.App.Infrastructure;
+using Iplik.App.Services;
+using Iplik.App.ViewModels;
+using Iplik.App.Views;
+using Iplik.Core.Settings;
+
+namespace Iplik.App;
+
+/// <summary>
+/// Giriş noktası: tek örnek, ayarlar, kasa seçimi, arka planda dizinleme, tepsi. Ana pencere kapatılınca
+/// yok edilir (bellekten çıkar); uygulama tepside yaşamaya devam eder ("kapatınca çık" ayarı kapalıysa).
+/// </summary>
+public partial class App : Application
+{
+    private SingleInstance? _single;
+    private TrayIcon? _tray;
+    private VaultSession? _session;
+    private MainViewModel? _vm;
+    private MainWindow? _window;
+    private AppPaths _paths = AppPaths.Default();
+    private IplikSettings _settings = new();
+    private bool _exiting;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _single = SingleInstance.TryAcquire("Iplik");
+        if (_single is null)
+        {
+            Shutdown();
+            return;
+        }
+
+        ErrorLog.Path = _paths.ErrorLog;
+        DispatcherUnhandledException += OnUnhandled;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => ErrorLog.Write("işlenmeyen", (Exception)args.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            ErrorLog.Write("gözlenmeyen görev", args.Exception);
+            args.SetObserved();
+        };
+
+        _settings = IplikSettings.Load(_paths.SettingsFile, out string? warning);
+        if (warning is not null)
+        {
+            ErrorLog.Write("ayarlar", new InvalidDataException(warning));
+        }
+
+        string? vault = ArgValue(e.Args, "--kasa") ?? _settings.VaultPath;
+        if (string.IsNullOrWhiteSpace(vault) || !Directory.Exists(vault))
+        {
+            vault = PickVault();
+            if (vault is null)
+            {
+                ExitApp();
+                return;
+            }
+        }
+
+        if (!string.Equals(_settings.VaultPath, vault, StringComparison.OrdinalIgnoreCase) && ArgValue(e.Args, "--kasa") is null)
+        {
+            _settings.VaultPath = vault;
+            SaveSettings();
+        }
+
+        var ui = new WpfDispatcher(Dispatcher);
+        _session = new VaultSession(vault, _paths, ui);
+        _vm = new MainViewModel(_session, _settings, ui, new DispatcherDebouncerFactory());
+        _ = StartSessionAsync(_session);
+
+        _tray = new TrayIcon(ShowMainWindow, ExitApp);
+        _single.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
+        SessionEnding += (_, _) => _vm?.SaveAll();
+        ShowMainWindow();
+    }
+
+    private static async Task StartSessionAsync(VaultSession session)
+    {
+        try
+        {
+            await session.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("dizinleme", ex);
+        }
+    }
+
+    /// <summary>Ana pencereyi gösterir (kapatılmışsa yeniden oluşturur).</summary>
+    public void ShowMainWindow()
+    {
+        if (_vm is null || _exiting)
+        {
+            return;
+        }
+
+        if (_window is null)
+        {
+            _window = new MainWindow(_vm, this);
+            _window.Closed += (_, _) =>
+            {
+                _vm.SaveAll();
+                _window = null;
+                if (!_settings.CloseToTray)
+                {
+                    ExitApp();
+                }
+            };
+            _window.Show();
+        }
+
+        if (_window.WindowState == WindowState.Minimized)
+        {
+            _window.WindowState = WindowState.Normal;
+        }
+
+        _window.Activate();
+    }
+
+    /// <summary>Kasa klasörü seçtirir; iptal edilirse null.</summary>
+    public static string? PickVault()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "İplik: notlarınızın duracağı klasörü (kasa) seçin",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
+    /// <summary>Kasayı değiştirir: ayara yazar ve uygulamayı yeniden başlatır.</summary>
+    public void ChangeVault()
+    {
+        string? vault = PickVault();
+        if (vault is null)
+        {
+            return;
+        }
+
+        _settings.VaultPath = vault;
+        SaveSettings();
+        string? exe = Environment.ProcessPath;
+        ExitApp();
+        if (exe is not null)
+        {
+            System.Diagnostics.Process.Start(exe);
+        }
+    }
+
+    public void ExitApp()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        _exiting = true;
+        try
+        {
+            _vm?.SaveAll();
+            _session?.SaveCache();
+            _window?.Close();
+            _vm?.Dispose();
+            _session?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("çıkış", ex);
+        }
+
+        _tray?.Dispose();
+        _single?.Dispose();
+        Shutdown();
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            _settings.Save(_paths.SettingsFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write("ayar kaydı", ex);
+        }
+    }
+
+    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        ErrorLog.Write("arayüz", e.Exception);
+        e.Handled = true;
+        if (_vm is not null)
+        {
+            _vm.Status = "Beklenmeyen hata (ayrıntı hata.log'da): " + e.Exception.Message;
+        }
+    }
+
+    private static string? ArgValue(string[] args, string name)
+    {
+        int i = Array.FindIndex(args, a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+}

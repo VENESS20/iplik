@@ -3,7 +3,7 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** Geliştirme aşamasında. Çekirdek (1.–2. taş) ve Claude için MCP sunucusu (3. taş) hazır, 224 test geçiyor. Arayüz (WPF) henüz yok.
+> **Durum:** Geliştirme aşamasında. Hazır olanlar: çekirdek (1.–2. taş), Claude için MCP sunucusu (3. taş) ve ana pencere (4. taş). 268 test geçiyor. Bugünün notu, hızlı yakalama, ayarlar penceresi ve Kozmos henüz yok.
 > Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek ve MCP API](docs/CONTRACT.md)
 
 ## Planlanan özellikler (v1)
@@ -99,6 +99,30 @@ Böylece Claude her oturumda kaldığı yerden devam eder.
 
 Uygulama ölçümleri (açılış, boşta CPU, bellek) 7. taşta eklenecek.
 
+## Uygulamayı çalıştırma (4. taş)
+
+```powershell
+dotnet run -c Release --project Iplik.App
+```
+
+İlk açılışta kasa klasörü sorulur; seçim `%AppData%\Iplik\settings.json` dosyasına yazılır. Pencereyi kapatınca uygulama tepside kalır; tepsi menüsünden açılır veya kapatılır. Deneme için gerçek ayarlarınıza dokunmadan:
+
+```powershell
+$env:IPLIK_DATA_DIRECTORY = "$env:TEMP\iplik-deneme"; dotnet run -c Release --project Iplik.App -- --kasa "C:\Deneme\Notlar"
+```
+
+| Kısayol | İşlev |
+|---|---|
+| `Ctrl+N` | Yeni not ("Adsız", "Adsız 2"…) |
+| `Ctrl+O` | Hızlı geçiş (bulanık, Türkçe duyarsız; sonuç yoksa Enter yeni not oluşturur) |
+| `Ctrl+Shift+F` | Tam metin arama paneli |
+| `Ctrl+E` | Düzenleme ↔ okuma görünümü (görev kutuları tıklanabilir) |
+| `Ctrl+Tık` | Bağlantıyı aç; henüz yoksa oluştur |
+| `[[` / `#` | Not adı / etiket tamamlama |
+| `Ctrl+S`, `Ctrl+W`, `Ctrl+Tab` | Hemen kaydet, sekmeyi kapat, sekmeler arası geç |
+
+Kaydet düğmesi yoktur: yazdıktan 1 sn sonra otomatik kaydedilir. Not dışarıda (Obsidian, Claude, Git) değişirse kaydedilmemiş değişiklik yoksa sessizce yenilenir, varsa sarı şerit çıkar: **Diskteki sürümü al / Benimkini koru / Farkı göster**.
+
 ## Gereksinimler
 
 - Windows 10 / 11
@@ -120,5 +144,5 @@ veya `kur.bat`.
 | `Iplik.Core` | Ayrıştırma, dizin, arama, bağlantı grafiği, güvenli yazma, ayarlar (WPF'ye bağımlı değil) |
 | `Iplik.Mcp` | Claude için stdio MCP sunucusu (ModelContextProtocol C# SDK 2.4.0) |
 | `Iplik.Tests` | Core ve MCP testleri (uçtan uca stdio dahil) |
-| `Iplik.App` | WPF arayüzü *(henüz yok)* |
-| `Iplik.App.Tests` | Arayüz testleri *(henüz yok)* |
+| `Iplik.App` | WPF arayüzü (AvalonEdit 6.3.1, Markdig 1.6.0) |
+| `Iplik.App.Tests` | Arayüz testleri (ViewModel'ler, yardımcılar, ekran dışı gerçek pencere) |

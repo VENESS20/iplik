@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>Iplik.App</RootNamespace>
+    <AssemblyName>Iplik</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.4.0</Version>
+    <!-- WFAC010: WinForms çözümleyicisi DPI'yi manifest yerine ApplicationHighDpiMode ile ister; uygulama WPF'dir ve
+         Per-Monitor-V2 manifest'te tanımlıdır (WinForms yalnız tepsi simgesi için). -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <!-- İkon: Dev\ikonlar\iplik.ico varsa kullanılır. Yoksa tepsi simgesi koddan çizilir. -->
+  <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\..\..\ikonlar\iplik.ico')">
+    <ApplicationIcon>$(MSBuildProjectDirectory)\..\..\ikonlar\iplik.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms yalnız tepsi simgesi (NotifyIcon) için; genel ad çakışmalarını önle. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <InternalsVisibleTo Include="Iplik.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Iplik.Core\Iplik.Core.csproj" />
+  </ItemGroup>
+
+</Project>

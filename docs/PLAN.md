@@ -129,12 +129,29 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 
 ## 4. Ana pencere: kasa, düzenleyici, kenar panelleri
 **Dosyalar:** `Iplik.App/` (WPF, `net8.0-windows`, Per-Monitor-V2 manifest), `Iplik.App.Tests/`.
-- [ ] İlk açılışta kasa seçimi; arka planda dizinleme + ilerleme; tek örnek + tepsi.
-- [ ] Kasa ağacı (sanallaştırılmış), etiket listesi, sekmeler, düzenleyici renklendirme (görünür satırlar için, yazmayı geciktirmeden), `Ctrl+Tık` bağlantı, `Ctrl+E` okuma görünümü.
-- [ ] `[[` ve `#` otomatik tamamlama, `Ctrl+O` hızlı geçiş, `Ctrl+Shift+F` arama paneli.
-- [ ] Sağ panel: geri bağlantılar, bağlanmamış anmalar (tek tıkla bağla), giden bağlantılar, başlıklar.
-- [ ] Otomatik kayıt (debounce, sahte zamanlayıcıyla test), dış değişiklik şeridi ve fark görünümü, izleyici taşması.
-- [ ] Arayüz testleri; build/test/commit.
+- [x] İlk açılışta kasa seçimi; arka planda dizinleme + ilerleme; tek örnek + tepsi.
+- [x] Kasa ağacı (sanallaştırılmış), etiket listesi, sekmeler, düzenleyici renklendirme (görünür satırlar için, yazmayı geciktirmeden), `Ctrl+Tık` bağlantı, `Ctrl+E` okuma görünümü.
+- [x] `[[` ve `#` otomatik tamamlama, `Ctrl+O` hızlı geçiş, `Ctrl+Shift+F` arama paneli.
+- [x] Sağ panel: geri bağlantılar, bağlanmamış anmalar (tek tıkla bağla), giden bağlantılar, başlıklar.
+- [x] Otomatik kayıt (debounce, sahte zamanlayıcıyla test), dış değişiklik şeridi ve fark görünümü, izleyici taşması.
+- [x] Arayüz testleri; build/test/commit.
+
+**4. taş kaydı (Claude, 2 Aralık 2026):**
+- Paketler: AvalonEdit 6.3.1.120 (MIT; düzenleyici, renklendirme, tamamlama) ve Markdig 1.6.0 (okuma görünümü). Tepsi simgesi WinForms `NotifyIcon` ile. Simge koddan çiziliyor.
+- `Iplik.App.Tests`: **44 test**, hepsi geçiyor. Toplam test sayısı 268 (224 + 44).
+  - Saf yardımcılar: satır renklendirme, `[[`/`#` sorgusu, Ctrl+Tık bağlantısı, görev çevirme, satır farkı, ağaç, izleyici olayı → dizin değişikliği.
+  - Sekme: elle ilerletilen geciktiriciyle otomatik kayıt, BOM/CRLF koruma, dış değişiklik ve çakışma (asla üzerine yazmaz, "benimkini koru" geri alınabilir), diskte silinen not.
+  - Ana ViewModel: en çok 8 sekme, bağlantı ve hayalet açma, hızlı geçiş, arama, bağlanmamış anmayı bağlama, önbellek.
+  - Gerçek `MainWindow` (ekran dışında): yazma, sekme değiştirme, pencereyi kapatıp yeniden açma.
+- **Bulunan ve düzeltilen hata:** Pencere kapanırken düzenleyiciye boş belge veriliyordu. Bu, açık sekmeye "metin boşaldı" olarak gidiyor ve ardından gelen kayıt notu **boş olarak** yazıyordu. Uygulamayı geçici bir kasa kopyasıyla elle çalıştırırken işlem günlüğünde fark edildi. `MainWindowTests` testi düzeltme geri alınınca kırmızı oluyor (`""`), düzeltmeyle yeşil.
+- Elle doğrulama (geçici kasa kopyası, `IPLIK_DATA_DIRECTORY` ile ayrı veri klasörü):
+  - Açılış, ağaç ve etiketler, hızlı geçişle not açma çalışıyor.
+  - Renklendirme doğru: ön bilgi soluk, başlıklar, çözülmüş ve hayalet bağlantılar ayrı renkte.
+  - Okuma görünümünde görev kutuları ve bağlantılar doğru.
+  - Pencere kapatılınca süreç tepside kalıyor ve hiçbir not değişmiyor.
+- **Hedefi aşan ölçüm:** Ana pencere açıkken çalışma kümesi ~270–350 MB. SPEC hedefi ≤ 150 MB. 7. taşta incelenecek (AvalonEdit, FlowDocument ve WinForms yükü; pencere kapanınca GC zorlanmıyor).
+- Henüz yok (5. taşa kaldı): tam ekran oyun algılama ve arka plan dizin yenilemesini erteleme, koyu tema, ayarlar penceresi.
+- Yöntem notu: Testler kodla birlikte yazıldı. İstisna: pencere hatası testi düzeltmeden önce kırmızı olarak çalıştırıldı.
 
 ## 5. Not işlemleri, bugünün notu, hızlı yakalama, ayarlar
 - [ ] Yeni/yeniden adlandır (önizlemeli onay)/taşı/sil → çöp; Çöp görünümü; "Son işlemi geri al"; "Claude'un son değişiklikleri".

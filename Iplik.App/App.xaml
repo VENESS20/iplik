@@ -1,0 +1,56 @@
+﻿<Application x:Class="Iplik.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <!-- Renkler: tek yerde; koyu tema 5. taşta bu anahtarları değiştirir. -->
+        <SolidColorBrush x:Key="Zemin" Color="#FAFAF7" />
+        <SolidColorBrush x:Key="Panel" Color="#F1F0EB" />
+        <SolidColorBrush x:Key="Cizgi" Color="#DDDAD2" />
+        <SolidColorBrush x:Key="Yazi" Color="#1F2328" />
+        <SolidColorBrush x:Key="Soluk" Color="#6B6F76" />
+        <SolidColorBrush x:Key="Vurgu" Color="#1F3A5F" />
+        <SolidColorBrush x:Key="VurguAcik" Color="#E3E9F2" />
+        <SolidColorBrush x:Key="Iplik" Color="#C99A1E" />
+        <SolidColorBrush x:Key="Uyari" Color="#FFF4CE" />
+        <SolidColorBrush x:Key="UyariCizgi" Color="#E7C766" />
+
+        <Style TargetType="Button" x:Key="DuzButon">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Foreground" Value="{StaticResource Yazi}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource VurguAcik}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button" x:Key="BaglantiButon" BasedOn="{StaticResource DuzButon}">
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+
+        <Style TargetType="TextBlock" x:Key="BolumBaslik">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource Soluk}" />
+            <Setter Property="Margin" Value="8,10,8,4" />
+        </Style>
+    </Application.Resources>
+</Application>

@@ -9,6 +9,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iplik.Tests", "Iplik.Tests\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iplik.Mcp", "Iplik.Mcp\Iplik.Mcp.csproj", "{3CEABA89-FABD-4DBC-9D1E-96B463D55B04}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iplik.App", "Iplik.App\Iplik.App.csproj", "{87093D60-81D3-4294-82CB-F579CA57D320}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iplik.App.Tests", "Iplik.App.Tests\Iplik.App.Tests.csproj", "{C8BB3F3B-F755-47EC-BE0F-FA27B9438FF1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +34,13 @@ Global
 		{3CEABA89-FABD-4DBC-9D1E-96B463D55B04}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3CEABA89-FABD-4DBC-9D1E-96B463D55B04}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3CEABA89-FABD-4DBC-9D1E-96B463D55B04}.Release|Any CPU.Build.0 = Release|Any CPU
+		{87093D60-81D3-4294-82CB-F579CA57D320}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{87093D60-81D3-4294-82CB-F579CA57D320}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{87093D60-81D3-4294-82CB-F579CA57D320}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{87093D60-81D3-4294-82CB-F579CA57D320}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8BB3F3B-F755-47EC-BE0F-FA27B9438FF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8BB3F3B-F755-47EC-BE0F-FA27B9438FF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8BB3F3B-F755-47EC-BE0F-FA27B9438FF1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8BB3F3B-F755-47EC-BE0F-FA27B9438FF1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

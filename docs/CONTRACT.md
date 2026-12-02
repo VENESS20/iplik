@@ -1,6 +1,6 @@
-# Çekirdek (Core) ve MCP sözleşmesi — 1., 2. ve 3. taş
+# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–4. taş
 
-`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 224/224 test).
+`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 268/268 test).
 Bu belge üç bölümden oluşur:
 - 1. taş: okuma, dizin, arama
 - 2. taş: yazma, güvenlik, ayarlar
@@ -224,3 +224,38 @@ if (!VaultPaths.TryResolve(kasa, kullaniciYolu, out SafePath? guvenli, out PathE
 - Yazma izni sonradan açılırsa araçların görünmesi için Claude oturumu yeniden başlatılmalıdır. Kapatmak hemen etkilidir.
 - Her çağrı kasayı yeniden listeler. 5.000 notta ~20 ms sürer; çok büyük kasalarda (50.000+) izleyiciye geçilebilir.
 - Sunucu dizin önbelleğini kullanmaz; açılışta kasayı baştan okur (5.000 notta ~0,5 sn).
+
+
+---
+
+# 4. taş: WPF uygulaması (`Iplik.App`)
+
+## Yapı
+
+| Klasör / dosya | Görev |
+|---|---|
+| `App.xaml(.cs)` | Tek örnek (mutex + adlandırılmış kanal), ayarlar, kasa seçimi (`OpenFolderDialog`), tepsi. `ShutdownMode = OnExplicitShutdown`. `--kasa <klasör>` argümanı ayara yazılmaz. |
+| `Infrastructure/Mvvm.cs` | `ObservableObject`, `RelayCommand`, `IUiDispatcher`, `IDebouncer` (tek seferlik; WPF'de `DispatcherTimer`, testte `ManualDebouncerFactory`). |
+| `Services/VaultSession.cs` | Önbellekle arka planda dizinleme. `FileSystemWatcher` olayları 300 ms toplanır (tek seferlik `Threading.Timer`, yoklama yok). Klasör olayı veya taşmada tam tarama. `Notify` kendi yazmalarımızı hemen dizine yansıtır. Çıkışta önbellek yazılır. |
+| `Services/AppPaths.cs` | `%AppData%\Iplik`, `%LocalAppData%\Iplik` (yedek, hata.log, dizin önbelleği). `IPLIK_DATA_DIRECTORY` ile tek klasöre yönlendirilebilir. `ErrorLog`: yalnız istisna ve yığın, not içeriği yazılmaz. |
+| `Services/Shell.cs` | `SingleInstance`, `TrayIcon`, `AppIcon` (simge koddan çizilir). |
+| `Editing/EditorText.cs` | Saf işlevler: `Classify`, `LineContext`, `TryGetLinkQuery`, `TryGetTagQuery`, `LinkAt`, `ToggleTask`, `NewNoteFileName`, `LineDiff`. |
+| `Editing/AvalonSupport.cs` | `MarkdownColorizer` (yalnız görünür satırlar; kod/ön bilgi bağlamı belge sürümü başına bir kez), `SuggestionData` (tamamlama). |
+| `Editing/ReadViewRenderer.cs` | Markdig → `FlowDocument`. Wiki bağlantıları önce `[metin](iplik:hedef)` biçimine çevrilir; satır sayısı korunur, böylece görev kutuları kaynak satıra eşlenir. |
+| `ViewModels/` | `MainViewModel`, `NoteTabViewModel`, `QuickSwitcherViewModel`, `SearchViewModel`, `TreeNode`, dönüştürücüler. WPF denetimlerine bağımlı değiller, testlerde eşzamanlı çalışırlar. |
+| `Views/MainWindow.xaml(.cs)` | Tek AvalonEdit düzenleyicisi. Her sekmenin kendi `TextDocument`'i olduğu için geri alma geçmişi korunur. Hızlı geçiş pencere içi bir katmandır (saydam pencere yok). |
+
+## Kurallar
+
+- Kasaya yazan her şey `Session.Writer` (kaynak `kullanici`) üzerinden geçer. Kayıt `expectedModifiedUtc` ile yapılır; dışarıda değişen dosya asla ezilmez, çakışma şeridi açılır.
+- "Benimkini koru" diskteki sürümü yazıcının yedeğine alır, yani geri alınabilir. "Diskteki sürümü al" kaydedilmemiş değişiklikleri atar; arayüz önce onay ister.
+- En çok 8 sekme açılır. Fazlasında en eski (çakışmasız) sekme kaydedilip kapatılır. Kaydedilemeyen sekme kapatılmaz.
+- Pencere kapatılınca `Close()` ile yok edilir. Sekmeler `MainViewModel`'de yaşar; tepsiden açılınca geri gelir.
+- Pencere kapanırken düzenleyici önce sekmeden ayrılır. Sekmeye yalnız kendi `TextDocument`'indeki değişiklikler yazılır. Bu kural pencere kapanışında notun boşalmasını önler; `MainWindowTests` ile güvence altında.
+
+## Bilinen sınırlar (4. taş)
+
+- Ana pencere açıkken çalışma kümesi ~270–350 MB; hedef ≤ 150 MB. 7. taşta ölçülüp azaltılacak.
+- Henüz yok: tam ekran oyun algılama, arka plan dizin yenilemesini erteleme, koyu tema, ayarlar penceresi, yeniden adlandırma ve çöp arayüzü (5. taş), Kozmos (6. taş).
+- Okuma görünümünde tablolar ve resimler düz metin olarak gösterilir. Dış bağlantılar (https) tıklanınca açılmaz.
+- `[[` tamamlaması en çok 15 öneri gösterir.
