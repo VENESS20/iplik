@@ -6,7 +6,8 @@
     <RootNamespace>Iplik.Mcp</RootNamespace>
     <AssemblyName>Iplik.Mcp</AssemblyName>
     <Version>1.0.0</Version>
-    <!-- İkon: Dev\ikonlar\iplik.ico varsa kullanılır. -->
+    <!-- İkon: Dev\ikonlar\iplik.ico varsa o, yoksa uygulamanın özgün iplik.ico'su. -->
+    <ApplicationIcon>..\Iplik.App\iplik.ico</ApplicationIcon>
   </PropertyGroup>
 
   <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\..\..\ikonlar\iplik.ico')">

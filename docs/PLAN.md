@@ -224,6 +224,54 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 - Yöntem notu: testler kodla birlikte yazıldı; önce kırmızı olarak çalıştırılmadı.
 
 ## 7. Ölçüm ve v1 bitişi
-- [ ] 5.000 notluk üretilmiş kasa betiği (proje içine, `work/` altına üretir); SPEC'teki tüm ölçümler README'ye.
-- [ ] Özgün ikon (`Dev\ikonlar\iplik.ico` varsa onu kullan), `docs/MANUEL-TEST.md`, README "Varsayımlar".
-- [ ] SPEC bitiş ölçütlerini tek tek denetle; build/test/commit; push yok.
+- [x] 5.000 notluk üretilmiş kasa betiği (proje içine, `work/` altına üretir); SPEC'teki tüm ölçümler README'ye.
+- [x] Özgün ikon (`Dev\ikonlar\iplik.ico` varsa onu kullan), `docs/MANUEL-TEST.md`, README "Varsayımlar".
+- [x] SPEC bitiş ölçütlerini tek tek denetle; build/test/commit; push yok.
+
+**7. taş kaydı (Claude, 2 Aralık 2026):**
+- `araclar/kasa-uret.ps1`: belirlenimci 5.000 notluk kasa (7,6 MB).
+- `araclar/olcum.ps1` ve uygulamada `--olcum` kipi: hazır olma süresi, pencere açıkken ve tepsideyken bellek, boşta işlemci. Ölçüm tablosu README'de.
+- `araclar/ikon-uret.ps1`: `Iplik.App/iplik.ico` (7 boyut). Uygulama ve MCP sunucusu bunu kullanıyor; `Dev\ikonlar\iplik.ico` varsa o öncelikli. Sürüm 1.0.0.
+- Bellek çalışması:
+  - Pencere kapanınca yığın sıkıştırılıyor ve çalışma kümesi kırpılıyor. Tepside 291 MB'tan 8,7 MB'a iniyor.
+  - Pencere açıkken yükün ~95 MB'ı WPF'nin ekran kartıyla çizimi. İsteğe bağlı "Düşük bellek kipi (yazılımla çizim)" ayarı eklendi (208 MB).
+  - Pencere açıkken 150 MB hedefi bu yapıyla (WPF + AvalonEdit + 5.000 notun bellekteki dizini) sağlanamadı.
+- Bulunan sorunlar:
+  - Windows PowerShell 5.1, BOM'suz UTF-8 betikleri ANSI okuyup Türkçe karakterleri bozuyordu. Betikler BOM'lu kaydedildi.
+  - Bu makinede virüs tarayıcısı yeni derlenmiş programın ilk çalıştırmasını ~10 sn geciktiriyor (ilk ölçüm 12,2 sn çıkmıştı). Ölçüm betiğine ısınma çalıştırması eklendi.
+- Testler: 298/298. Ayar testine düşük bellek kipi eklendi.
+
+### SPEC bitiş ölçütleri denetimi
+
+| Ölçüt (SPEC "Doğrulama") | Durum | Kanıt |
+|---|---|---|
+| `dotnet build -c Release` hatasız ve uyarısız, `dotnet test` hepsi geçer | ✅ | Temiz git kopyasında 0 uyarı, 298/298 |
+| Ayrıştırma: kod bloğu dışlama, `\|` ve `#`, Türkçe `İ/ı` | ✅ | `NoteParserTests`, `TurkishTextTests` |
+| Bağlantı çözümü: aynı ad, takma ad, hayalet | ✅ | `FixtureVaultTests` |
+| Geri bağlantı ve bağlanmamış anma | ✅ | `FixtureVaultTests` |
+| Arama sözdizimi, iki kültürde Türkçe duyarsızlık | ✅ | `SearchTests` (tr-TR, en-US, değişmez) |
+| Yeniden adlandırma: tüm bağlantı biçimleri, kod blokları değişmez, geri alma | ✅ | `RenamePlannerTests` (6 senaryo, bayt bayt geri alma) |
+| Atomik yazma, satır sonu/BOM koruma | ✅ | `VaultWriterTests` |
+| Çöp ve işlem günlüğü | ✅ | `VaultWriterTests` |
+| Yol güvenliği (kaçış tablosu) | ✅ | `VaultPathsTests` (45 satır + gerçek junction) |
+| Gizli not süzme | ✅ | `IncrementalAndCacheTests`, `McpToolsTests` |
+| Kozmos yerleşimi belirlenimci | ✅ | `GraphTests` |
+| MCP: araç listesi salt okunur/yazma kipinde doğru | ✅ | `McpEndToEndTests` |
+| MCP: gizli notlar hiçbir araçtan sızmaz | ✅ | `McpToolsTests.No_tool_output_leaks_hidden_notes` |
+| MCP: üzerine yazma ve yol kaçışı reddedilir | ✅ | `McpToolsTests`, `McpEndToEndTests` |
+| MCP: stdout'a MCP dışı çıktı yazılmaz (uçtan uca stdio) | ✅ | `McpEndToEndTests.Stdout_contains_only_json_rpc_messages` |
+| Örnek kasada bağlantı sayıları elle hazırlanmış tabloyla birebir | ✅ | `beklenen-baglantilar.tsv` (62 satır) |
+| Elle test listesi | ✅ yazıldı / kısmen denendi | `docs/MANUEL-TEST.md` (Claude'un denediği satırlar işaretli) |
+| Ölçümler README'de (yöntem, makine, veri) | ✅ | README "Ölçümler" |
+| Soğuk açılış ≤ 3 sn | ✅ | 1,37 sn |
+| Önbellekli açılış ≤ 1 sn | ❌ | 1,06 sn |
+| Arama p95 < 50 ms | ✅ | ~11 ms |
+| Not açma < 100 ms | — ölçülmedi | Otomatik ölçüm yok; elle gözlemde anında |
+| Boşta 60 sn CPU < %0,5 | ✅ | tek çekirdeğin %0,05'i |
+| Tepside çalışma kümesi ≤ 60 MB | ✅ | 8,7 MB |
+| Pencere açıkken ≤ 150 MB | ❌ | 291 MB (düşük bellek kipinde 208 MB) |
+| MCP çağrısı ≤ 200 ms | ✅ | en kötü < 50 ms |
+| Kozmos 2.000 düğüm ≤ 1 sn | ⚠️ | ısınmış 0,24–0,67 sn; süreçteki ilk çağrı 0,8–1,6 sn |
+| Hafiflik: sürekli zamanlayıcı, saydam pencere, gölge, animasyon yok | ✅ | Kod taraması: yalnız tek seferlik geciktirici ve 300 ms toplama zamanlayıcısı |
+| Tam ekran oyunda pencere üste çıkmaz, dizin yenileme ertelenir | ⚠️ kodda var, gerçek oyunla denenmedi | `Fullscreen.IsActive`, `VaultSession.IsBusy` |
+| Ağ/telemetri yok | ✅ | Kod taraması: ağ API'si yok; MCP yalnız stdio |

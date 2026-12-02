@@ -191,6 +191,7 @@ public class SettingsAndSystemTests
             DailyTemplate = "Şablonlar/Gün",
             ClaudeAllowWrite = true,
             ClaudeHiddenFolders = "Özel\r\n\r\nSağlık/\n",
+            SoftwareRendering = true,
         };
         Assert.True(svm.TryApply(target));
         Assert.Null(svm.Error);
@@ -201,6 +202,7 @@ public class SettingsAndSystemTests
         Assert.Equal(string.Empty, target.DailyFolder);
         Assert.Equal("Şablonlar/Gün.md", target.DailyTemplate);
         Assert.True(target.Claude.AllowWrite);
+        Assert.True(target.SoftwareRendering);
         Assert.Equal(new[] { "Özel", "Sağlık" }, target.Claude.HiddenFolders);
 
         Assert.Equal(@"claude mcp add --scope user iplik -- ""C:\Dev\iplik\Iplik.Mcp.exe"" --kasa ""C:\Notlar Klasörü""", svm.ClaudeCodeCommand);

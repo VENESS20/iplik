@@ -40,6 +40,7 @@ public partial class App : Application
         }
 
         ErrorLog.Path = _paths.ErrorLog;
+
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) => ErrorLog.Write("işlenmeyen", (Exception)args.ExceptionObject);
         TaskScheduler.UnobservedTaskException += (_, args) =>
@@ -55,6 +56,12 @@ public partial class App : Application
         }
 
         ApplyTheme();
+        if (_settings.SoftwareRendering || Environment.GetEnvironmentVariable("IPLIK_YAZILIM_CIZIM") == "1")
+        {
+            // Düşük bellek kipi: ekran kartı sürücüsünün bellek yükü olmadan yazılımla çizim.
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        }
+
         string? argVault = ArgValue(e.Args, "--kasa");
         string? vault = argVault ?? _settings.VaultPath;
         if (string.IsNullOrWhiteSpace(vault) || !Directory.Exists(vault))
@@ -77,6 +84,7 @@ public partial class App : Application
         _session = new VaultSession(vault, _paths, ui) { IsBusy = Fullscreen.IsActive };
         _vm = new MainViewModel(_session, _settings, ui, new DispatcherDebouncerFactory());
         _ = StartSessionAsync(_session, _settings.TrashRetentionDays);
+        StartMeasurementIfRequested(e.Args);
 
         _tray = new TrayIcon(ShowMainWindow, ExitApp, new (string, Action)[]
         {
@@ -125,7 +133,11 @@ public partial class App : Application
                 if (!_settings.CloseToTray)
                 {
                     ExitApp();
+                    return;
                 }
+
+                // Tepside beklerken bellek izini küçült (pencere ve düzenleyici artık yok).
+                Dispatcher.BeginInvoke(Memory.TrimForTray, DispatcherPriority.ContextIdle);
             };
             _window.Show();
         }
@@ -136,6 +148,31 @@ public partial class App : Application
         }
 
         _window.Activate();
+    }
+
+    // ------------------------------------------------------------------ ölçüm kipi
+
+    private void StartMeasurementIfRequested(string[] args)
+    {
+        string? output = ArgValue(args, "--olcum");
+        if (output is null || _session is null || _vm is null)
+        {
+            return;
+        }
+
+        int seconds = int.TryParse(ArgValue(args, "--olcum-sure"), out int s) ? s : 60;
+        var run = new MeasurementRun(output, seconds);
+        bool started = false;
+        _session.SnapshotChanged += (snapshot, changes) =>
+        {
+            if (started || changes is not null)
+            {
+                return;
+            }
+
+            started = true;
+            _ = run.RunAsync(() => _vm.Snapshot.Count, () => _vm.Snapshot.Stats, () => _window?.Close(), ExitApp);
+        };
     }
 
     // ------------------------------------------------------------------ hızlı yakalama

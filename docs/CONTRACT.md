@@ -1,4 +1,4 @@
-# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–6. taş
+# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–7. taş (v1.0.0)
 
 `Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 298/298 test).
 Bu belge üç bölümden oluşur:
@@ -361,3 +361,21 @@ GraphLayout l = ForceLayout.Compute(g, new LayoutOptions(Iterations: 250, Size: 
 - Düğüm sürüklemek yerleşimi yeniden hesaplamaz, yalnız o düğümü taşır.
 - Kozmos penceresindeki düğme ve kutular koyu temada açık renkte kalır; okunur, ama temaya uymaz.
 - İlk açılışta 2.000 düğümlük yerleşim 1 sn'yi aşabilir.
+
+
+---
+
+# 7. taş: ölçüm ve bitiş
+
+- Ölçüm kipi: `Iplik.exe --kasa <klasör> --olcum <çıktı.json> [--olcum-sure <sn>]`. Dizin hazır olunca şunları ölçer, JSON yazar ve çıkar:
+  - hazır olma süresi
+  - pencere açıkken bellek (çalışma kümesi, özel bellek, yönetilen yığın)
+  - boşta işlemci
+  - pencere kapatıldıktan sonra tepsideki bellek
+
+  Betik: `araclar/olcum.ps1`; deneme kasası: `araclar/kasa-uret.ps1`.
+- `Memory.TrimForTray()`: ana pencere kapanınca (tepside kalınacaksa) yığın sıkıştırılır ve `SetProcessWorkingSetSize(-1, -1)` ile çalışma kümesi kırpılır.
+- `IplikSettings.SoftwareRendering` ("Düşük bellek kipi"): açılışta `RenderOptions.ProcessRenderMode = SoftwareOnly`. Ölçümde ~95 MB daha az bellek. Uygulama yeniden başlatılınca etkili olur. `IPLIK_YAZILIM_CIZIM=1` ortam değişkeni de aynı işi yapar.
+- Simge: `Iplik.App/iplik.ico`, `araclar/ikon-uret.ps1` ile üretilir. `Dev\ikonlar\iplik.ico` varsa derlemede o kullanılır.
+- Bütün `.ps1` betikleri UTF-8 **BOM'lu** kaydedilmelidir. Windows PowerShell 5.1 BOM'suz dosyaları ANSI okur ve Türkçe karakterleri bozar.
+- SPEC bitiş ölçütlerinin satır satır durumu: `docs/PLAN.md` → "SPEC bitiş ölçütleri denetimi".

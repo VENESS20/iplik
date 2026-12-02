@@ -36,6 +36,7 @@ public sealed class SettingsViewModel : ObservableObject
         CloseToTray = source.CloseToTray;
         StartWithWindows = source.StartWithWindows;
         FullscreenNotify = source.FullscreenNotify;
+        SoftwareRendering = source.SoftwareRendering;
         ClaudeAllowWrite = source.Claude.AllowWrite;
         ClaudeHiddenFolders = string.Join(Environment.NewLine, source.Claude.HiddenFolders);
     }
@@ -77,6 +78,8 @@ public sealed class SettingsViewModel : ObservableObject
     public bool StartWithWindows { get; set; }
 
     public bool FullscreenNotify { get; set; }
+
+    public bool SoftwareRendering { get; set; }
 
     public bool ClaudeAllowWrite { get; set; }
 
@@ -190,6 +193,7 @@ public sealed class SettingsViewModel : ObservableObject
         target.CloseToTray = CloseToTray;
         target.StartWithWindows = StartWithWindows;
         target.FullscreenNotify = FullscreenNotify;
+        target.SoftwareRendering = SoftwareRendering;
         target.Claude.AllowWrite = ClaudeAllowWrite;
         target.Claude.HiddenFolders = ClaudeHiddenFolders
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

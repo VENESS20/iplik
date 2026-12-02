@@ -60,6 +60,8 @@
                         <CheckBox Content="Windows ile başlat (tepside)" IsChecked="{Binding StartWithWindows}" />
                         <CheckBox Content="Tam ekran oyun sırasında hızlı yakalama kısayoluna bildirimle yanıt ver" IsChecked="{Binding FullscreenNotify}" />
                         <TextBlock Style="{StaticResource Aciklama}" Text="Tam ekran oyun veya sunum açıkken hızlı yakalama kutusu oyunun üstüne hiçbir zaman açılmaz." />
+                        <CheckBox Content="Düşük bellek kipi (yazılımla çizim)" IsChecked="{Binding SoftwareRendering}" />
+                        <TextBlock Style="{StaticResource Aciklama}" Text="Pencere açıkken yaklaşık 95 MB daha az bellek kullanır; çizimi ekran kartı yerine işlemci yapar. Yeniden başlatınca etkili olur." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

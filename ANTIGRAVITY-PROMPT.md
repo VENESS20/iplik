@@ -1,14 +1,15 @@
 # Antigravity'ye (veya Codex'e) verilecek
 
-Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1.–6. taşları** yazdı:
+Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1.–7. taşların hepsini** yazdı:
 - 1. taş: ayrıştırıcı, dizin, arama
 - 2. taş: güvenli yazma, yeniden adlandırma, çöp, işlem günlüğü, artımlı güncelleme, önbellek, ayarlar
 - 3. taş: Claude için MCP sunucusu
 - 4. taş: WPF ana pencere (düzenleyici, sekmeler, ağaç, arama, kenar panelleri, otomatik kayıt)
 - 5. taş: yeniden adlandırma/çöp/geçmiş, bugünün notu, şablonlar, hızlı yakalama, ayarlar, koyu tema
 - 6. taş: Kozmos bağlantı haritası
+- 7. taş: ölçümler, düşük bellek kipi, simge, elle test listesi
 
-Hepsi derlendi ve test edildi: 298/298. API `docs/CONTRACT.md` içinde. Sıradaki iş **7. taş: ölçüm ve v1 bitişi** (bellek hedefi dahil).
+Hepsi derlendi ve test edildi: 298/298. API `docs/CONTRACT.md` içinde. v1 tamam. Açık kalanlar `docs/PLAN.md` sonundaki denetim tablosunda (❌ ve ⚠️ satırları) ve `docs/MANUEL-TEST.md` içinde ("—" satırları). Bundan sonraki işler için aşağıdaki mesajı "Şimdilik yalnız şu işi bitir: …" diye uyarlayarak kullanın.
 
 Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Önce `kur.bat`'ı çalıştır (SDK kontrolü + derleme + test). Sonra aşağıdaki iki mesajdan birini kullan.
 

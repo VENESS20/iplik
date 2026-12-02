@@ -3,10 +3,10 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** Geliştirme aşamasında. Hazır olanlar: çekirdek, Claude için MCP sunucusu, ana pencere, not işlemleri, bugünün notu, hızlı yakalama, ayarlar ve Kozmos bağlantı haritası (1.–6. taş). 298 test geçiyor. Kalan iş 7. taş: ölçüm, bellek, ikon, elle test listesi.
+> **Durum:** v1.0.0. Planlanan 7 kilometre taşının hepsi tamam ve 298 test geçiyor. Şartnamenin iki hedefi sağlanamadı: pencere açıkken bellek ve önbellekli açılış süresi (ayrıntılar aşağıdaki "Ölçümler" tablosunda). Elle denenmesi gerekenler [docs/MANUEL-TEST.md](docs/MANUEL-TEST.md) içinde.
 > Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek ve MCP API](docs/CONTRACT.md)
 
-## Planlanan özellikler (v1)
+## Özellikler (v1)
 
 - **Düz dosya, Obsidian uyumlu:** Notlar sıradan `.md` dosyalarıdır. `[[Not]]`, `[[Not|metin]]`, `[[Not#Başlık]]` bağlantıları, `#etiket`ler ve ön bilgi (frontmatter) desteklenir. Var olan bir Obsidian kasası da açılabilir.
 - **Geri bağlantılar:** Bir nota kimlerin bağlandığı ve adının bağlantısız geçtiği yerler görünür. Bağlantısız anma tek tıkla bağlantıya çevrilir.
@@ -88,18 +88,26 @@ Böylece Claude her oturumda kaldığı yerden devam eder.
 
 ## Ölçümler
 
-20 mantıksal çekirdekli geliştirme makinesi, Release, üretilmiş 5.000 not (≈ 8,4 MB):
+Yöntem: `araclar\olcum.ps1`. Betik `araclar\kasa-uret.ps1` ile 5.000 notluk belirlenimci bir kasa üretir (7,6 MB; Türkçe metin, bağlantılar, etiketler, görevler, kod blokları). Uygulamayı ölçüm kipinde (`--olcum`) önce önbelleksiz, sonra önbellekli çalıştırır; her seferinde 60 sn dokunmadan bekler. Yeni derlenmiş programın virüs tarayıcısınca ilk taranması ayrı bir ısınma çalıştırmasıyla ölçüm dışında bırakılır (bu makinede ~10 sn sürüyordu). Arama, MCP çağrısı ve Kozmos süreleri birim testlerinde ölçülür (`dotnet test --logger "console;verbosity=detailed"`).
 
-| Ölçüm | Sonuç | Hedef |
+Makine: 20 mantıksal çekirdek, Windows 11, NVIDIA ekran kartı; .NET 8.0.428, Release. Tarih: 2 Aralık 2026.
+
+| Ölçüm | Sonuç | SPEC hedefi |
 |---|---|---|
-| Dizinleme (bellekten) | ~250 ms | — |
-| Tam metin arama p95 | ~11 ms | < 50 ms |
-| MCP sunucusu açılışı (diskten) | ~0,5 sn | — |
-| MCP çağrısı (ara/oku/bağlantılar/liste/etiketler) | ortalama 18–25 ms, en kötü < 50 ms | ≤ 200 ms |
+| Açılış, önbelleksiz (süreç başlangıcından dizin hazır olana) | 1,37 sn | ≤ 3 sn ✅ |
+| Açılış, önbellekli | 1,06 sn | ≤ 1 sn ❌ (60 ms üstünde) |
+| Tam metin arama, p95 (5.000 not, 200 sorgu) | ~11 ms | < 50 ms ✅ |
+| Boşta işlemci, pencere açık, 60 sn | tek çekirdeğin %0,05'i (tüm işlemcinin %0,003'ü) | < %0,5 ✅ |
+| Tepside çalışma kümesi (pencere kapatıldıktan sonra) | 8,7 MB | ≤ 60 MB ✅ |
+| Pencere açıkken çalışma kümesi | 291 MB (özel bellek 242 MB, .NET yığını 61 MB) | ≤ 150 MB ❌ |
+| Pencere açıkken, düşük bellek kipi (yazılımla çizim) | 208 MB (özel bellek 149 MB) | ≤ 150 MB ❌ |
+| MCP çağrısı (ara/oku/bağlantılar/liste/etiketler) | ortalama 18–25 ms, en kötü < 50 ms | ≤ 200 ms ✅ |
+| MCP sunucusu açılışı + `--sina` | 0,54 sn | — |
+| Kozmos yerleşimi, 2.000 düğüm (yoğun yapay grafik) | ısınmış 0,24–0,67 sn; süreçteki ilk çağrı 0,8–1,6 sn | ≤ 1 sn (ısınmış ✅, ilk ❌) |
 
-Uygulama ölçümleri (açılış, boşta CPU, bellek) 7. taşta eklenecek.
+**Pencere açıkken bellek neden yüksek?** .NET yığını yalnız ~60 MB; 5.000 notun dizini de bunun içinde. Kalanın ~95 MB'ı WPF'nin ekran kartıyla çizim yükü. Ayarlar → Genel → "Düşük bellek kipi" bunu kapatır, karşılığında çizimi işlemci yapar. Geri kalanı .NET çalışma zamanı ile WPF/AvalonEdit'in kendi yükü. Pencere kapatılınca yığın sıkıştırılır ve kullanılmayan sayfalar Windows'a geri verilir. Oyun sırasında asıl önemli olan bu tepsi durumu: 8,7 MB.
 
-## Uygulamayı çalıştırma (4. taş)
+## Uygulamayı çalıştırma
 
 ```powershell
 dotnet run -c Release --project Iplik.App
@@ -143,6 +151,24 @@ dotnet test -c Release
 
 veya `kur.bat`.
 
+## Varsayımlar
+
+Şartnamede açık olmayan veya ondan bilerek ayrılan kararlar:
+
+- **Aynı adlı notlar:** Bağlantı önce kaynakla aynı klasördeki nota, sonra en kısa yollu nota çözülür (Obsidian uyumu). Aksanlar ayırt edilir (`Çay` ≠ `Cay`); noktalı/noktasız i ailesi (`İ/I/ı/i`) ayırt edilmez.
+- **Kod dışlama:** Girintili (4 boşluk) metin kod sayılmaz; çünkü Obsidian'da iç içe listelerle karışır. Satır içi kod satırlar arasında sürmez.
+- **Ek dosyalar:** `.png`, `.pdf` gibi ek dosyalara giden bağlantılar not bağlantısı sayılmaz.
+- **Geri alma kısayolu:** `Ctrl+Shift+Z` yerine `Ctrl+Alt+Z` kullanılır, çünkü düzenleyicide `Ctrl+Shift+Z` metin için "yinele" kısayoludur.
+- **Boş günlük klasörü:** Ayarda boş bırakılırsa günlük notlar kasa kökünde durur.
+- **Claude yazma izni:** Yazma araçları sunucu başlarken izin açıksa listelenir. İzni açtıktan sonra Claude oturumu yeniden başlatılmalıdır. Kapatmak hemen etkilidir.
+- **Kozmos ve süzgeçler:** "Yalnız bağlantılı" süzgeci, etiket ve klasör süzgeciyle daraltılmış görünümün içindeki bağlantılara bakar. Düğüm sürüklemek yerleşimi yeniden hesaplamaz.
+- **Kasa kirletilmez:** Sürüm yedekleri ve dizin önbelleği kasada değil, `%LocalAppData%\Iplik` altında durur. Kasada yalnız `.iplik/` (işlem günlüğü ve çöp) oluşturulur.
+- **Bilinen eksikler:**
+  - Düzenleyicinin kaydırma çubuğu ve Kozmos'taki düğmeler koyu temada açık renkte kalıyor.
+  - Okuma görünümünde tablolar ve resimler düz metin olarak gösteriliyor.
+  - Tam ekran oyun davranışı gerçek bir oyunla denenmedi.
+  - Klasörü toptan çöpe taşıma arayüzü yok.
+
 ## Proje yapısı
 
 | Proje | Görev |
@@ -152,3 +178,5 @@ veya `kur.bat`.
 | `Iplik.Tests` | Core ve MCP testleri (uçtan uca stdio dahil) |
 | `Iplik.App` | WPF arayüzü (AvalonEdit 6.3.1, Markdig 1.6.0) |
 | `Iplik.App.Tests` | Arayüz testleri (ViewModel'ler, yardımcılar, ekran dışı gerçek pencere) |
+| `araclar/` | `kasa-uret.ps1` (5.000 notluk deneme kasası), `olcum.ps1` (ölçüm tablosu), `ikon-uret.ps1` (özgün simge) |
+| `docs/` | `SPEC.md` (şartname), `PLAN.md` (taş kayıtları), `CONTRACT.md` (API ve kurallar), `MANUEL-TEST.md` (elle test listesi) |

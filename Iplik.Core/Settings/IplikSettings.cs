@@ -154,6 +154,12 @@ public sealed class IplikSettings
     /// <summary>Tam ekran oyun sırasında hızlı yakalama yerine tepside bildirim göster.</summary>
     public bool FullscreenNotify { get; set; } = true;
 
+    /// <summary>
+    /// Düşük bellek kipi: WPF ekran kartı yerine yazılımla çizer (~95 MB daha az bellek, çizimde biraz daha fazla
+    /// işlemci). Uygulama yeniden başlatılınca etkili olur.
+    /// </summary>
+    public bool SoftwareRendering { get; set; }
+
     public ClaudeSettings Claude { get; set; } = new();
 
     /// <summary>Ayarları yükler. Uyarı varsa (bozuk dosya, düzeltilen değer) <paramref name="warning"/> doludur.</summary>
