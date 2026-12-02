@@ -154,11 +154,40 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 - Yöntem notu: Testler kodla birlikte yazıldı. İstisna: pencere hatası testi düzeltmeden önce kırmızı olarak çalıştırıldı.
 
 ## 5. Not işlemleri, bugünün notu, hızlı yakalama, ayarlar
-- [ ] Yeni/yeniden adlandır (önizlemeli onay)/taşı/sil → çöp; Çöp görünümü; "Son işlemi geri al"; "Claude'un son değişiklikleri".
-- [ ] Bugünün notu, şablonlar, yer tutucular.
-- [ ] Genel kısayol ile hızlı yakalama kutusu; tam ekran oyun davranışı.
-- [ ] Ayarlar penceresi (Claude sekmesi: yazma izni, kapalı klasörler, kopyalanabilir kurulum komutları, "Bağlantıyı sına"); Windows ile başlat.
-- [ ] Arayüz testleri; build/test/commit.
+- [x] Yeni/yeniden adlandır (önizlemeli onay)/taşı/sil → çöp; Çöp görünümü; "Son işlemi geri al"; "Claude'un son değişiklikleri".
+- [x] Bugünün notu, şablonlar, yer tutucular.
+- [x] Genel kısayol ile hızlı yakalama kutusu; tam ekran oyun davranışı.
+- [x] Ayarlar penceresi (Claude sekmesi: yazma izni, kapalı klasörler, kopyalanabilir kurulum komutları, "Bağlantıyı sına"); Windows ile başlat.
+- [x] Arayüz testleri; build/test/commit.
+
+**5. taş kaydı (Claude, 2 Aralık 2026):**
+- Çekirdeğe `NoteTemplates`, `DailyNotes` ve `QuickCapture` eklendi. MCP'deki `gunluge_ekle` artık aynı kodu kullanıyor; uygulama ve Claude günlüğe aynı biçimde yazıyor.
+- Uygulamaya eklenenler:
+  - yeniden adlandırma/taşıma (not ve klasör; "N dosyada M bağlantı" onayı)
+  - çöpe taşıma (Del), çöp ve geçmiş penceresi ("Yalnız Claude'un değişiklikleri" süzgeci, işlem bazında geri alma)
+  - son işlemi geri al (Ctrl+Alt+Z)
+  - bugünün notu (Ctrl+T) ve ◀ ▶ günlük gezinme, şablondan yeni not
+  - hızlı yakalama kutusu (genel kısayol, varsayılan Ctrl+Alt+I)
+  - ayarlar penceresi (Genel, Günlük ve yakalama, Claude)
+  - koyu tema, Windows ile başlat (`--tepside`)
+  - tam ekran oyun algılama: kısayol kutu açmaz, tepside bildirim gösterir; arka plan dizin yenilemesi 10 sn aralıkla ertelenir
+- **Kısayol sapması:** SPEC'teki `Ctrl+Shift+Z` yerine `Ctrl+Alt+Z` kullanıldı, çünkü düzenleyicide `Ctrl+Shift+Z` metin için "yinele" kısayoludur.
+- **Karar:** Boş günlük klasörü artık geçerli ve "kasa kökü" anlamına geliyor (önceden varsayılana dönüyordu).
+- **Bulunan ve düzeltilen hata:** UTF-8 BOM ile kaydedilmiş `settings.json` (Not Defteri veya PowerShell ile düzenlenmiş) okunamıyor ve ayarlar sessizce varsayılana dönüyordu. Uygulamayı elle çalıştırırken `hata.log`'da görüldü. Aynı sorun `.iplik` durum dosyalarında da vardı. İkisi de düzeltildi ve testlendi.
+- Testler: **287/287** (Core+MCP 232, uygulama 55). Yeni testler:
+  - günlük not, şablon ve yakalama (6)
+  - BOM (2)
+  - yeniden adlandırma ve geri alma, klasör taşıma, çöp/geri yükle/kalıcı sil, geçmiş ve Claude süzgeci, bugünün notu ve günler arası gezinme, şablondan not, hızlı yakalamada açık sekmenin önce kaydedilmesi
+  - ayar doğrulama, Claude kurulum komutları (JSON geçerliliği dahil), gerçek MCP sunucusuyla "Bağlantıyı sına", kayıt defteri (test anahtarında), sanal tuş eşleme, pencerelerin kurulabilmesi
+- Elle doğrulama (geçici kasa kopyası, ayrı veri klasörü):
+  - koyu tema, bugünün notu ve ◀ ▶ çalışıyor
+  - genel kısayolla açılan kutuya yazılan metin bugünün notuna eklendi ve açık sekmede göründü
+  - koyu temada okunmayan ağaç ve seçim düğmesi yazıları düzeltildi
+- Bilinen eksikler:
+  - düzenleyicinin kaydırma çubuğu koyu temada açık renkte kalıyor
+  - tam ekran oyunda kutunun açılmadığı gerçek bir oyunla denenmedi (yalnız sorgunun istisnasız çalıştığı testlendi)
+  - bellek hedefi aşılıyor (~250–270 MB)
+- Yöntem notu: testler kodla birlikte yazıldı; önce kırmızı olarak çalıştırılmadı.
 
 ## 6. Kozmos
 - [ ] Core `GraphModel` + `ForceLayout` (Barnes–Hut veya ızgara yaklaşımı; 2.000 düğüm ≤ 1 sn hedefi; deterministik test).

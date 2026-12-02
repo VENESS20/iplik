@@ -23,6 +23,15 @@ public static class ReadViewRenderer
 {
     public const string Scheme = "iplik:";
 
+    [ThreadStatic]
+    private static Brush? _heading;
+
+    [ThreadStatic]
+    private static Brush? _codeBack;
+
+    [ThreadStatic]
+    private static Brush? _rule;
+
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseYamlFrontMatter()
         .UseTaskLists()
@@ -44,12 +53,17 @@ public static class ReadViewRenderer
         return sb.ToString();
     }
 
-    public static FlowDocument Render(string text, double fontSize, Action<string> openLink, Action<int> toggleTask)
+    public static FlowDocument Render(string text, double fontSize, Action<string> openLink, Action<int> toggleTask, Iplik.App.Services.Palette? palette = null)
     {
+        var p = palette ?? Iplik.App.Services.Palette.Light;
+        _heading = new SolidColorBrush(p.Heading);
+        _codeBack = new SolidColorBrush(p.CodeBack);
+        _rule = new SolidColorBrush(p.Ghost);
         var doc = new FlowDocument
         {
             FontFamily = new FontFamily("Segoe UI"),
             FontSize = fontSize,
+            Foreground = new SolidColorBrush(p.Yazi),
             PagePadding = new Thickness(24, 16, 24, 32),
             TextAlignment = TextAlignment.Left,
         };
@@ -77,7 +91,7 @@ public static class ReadViewRenderer
             {
                 var p = new Paragraph { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) };
                 p.FontSize = fontSize * h.Level switch { 1 => 1.6, 2 => 1.35, 3 => 1.15, _ => 1.0 };
-                p.Foreground = new SolidColorBrush(Color.FromRgb(0x1F, 0x3A, 0x5F));
+                p.Foreground = _heading;
                 AddInlines(p.Inlines, h.Inline, openLink, toggleTask, h.Line);
                 return p;
             }
@@ -124,10 +138,10 @@ public static class ReadViewRenderer
             {
                 var section = new Section
                 {
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xDA, 0xD2)),
+                    BorderBrush = _rule,
                     BorderThickness = new Thickness(3, 0, 0, 0),
                     Padding = new Thickness(10, 0, 0, 0),
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x5A, 0x62)),
+                    Foreground = _rule,
                 };
                 foreach (var child in quote)
                 {
@@ -153,7 +167,7 @@ public static class ReadViewRenderer
                 {
                     FontFamily = new FontFamily("Cascadia Mono, Consolas"),
                     FontSize = fontSize * 0.9,
-                    Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xEE, 0xF4)),
+                    Background = _codeBack,
                     Padding = new Thickness(10, 8, 10, 8),
                     Margin = new Thickness(0, 0, 0, 10),
                 };
@@ -220,7 +234,7 @@ public static class ReadViewRenderer
                 target.Add(new Run(code.Content)
                 {
                     FontFamily = new FontFamily("Cascadia Mono, Consolas"),
-                    Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xEE, 0xF4)),
+                    Background = _codeBack,
                 });
                 break;
 

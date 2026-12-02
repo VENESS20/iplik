@@ -14,12 +14,13 @@
         <SolidColorBrush x:Key="Iplik" Color="#C99A1E" />
         <SolidColorBrush x:Key="Uyari" Color="#FFF4CE" />
         <SolidColorBrush x:Key="UyariCizgi" Color="#E7C766" />
+        <SolidColorBrush x:Key="KodZemin" Color="#F0EEF4" />
 
         <Style TargetType="Button" x:Key="DuzButon">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="8,4" />
-            <Setter Property="Foreground" Value="{StaticResource Yazi}" />
+            <Setter Property="Foreground" Value="{DynamicResource Yazi}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -29,7 +30,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{StaticResource VurguAcik}" />
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource VurguAcik}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -49,7 +50,7 @@
         <Style TargetType="TextBlock" x:Key="BolumBaslik">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{StaticResource Soluk}" />
+            <Setter Property="Foreground" Value="{DynamicResource Soluk}" />
             <Setter Property="Margin" Value="8,10,8,4" />
         </Style>
     </Application.Resources>

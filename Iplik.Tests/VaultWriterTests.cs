@@ -280,4 +280,15 @@ public class VaultWriterTests
         Assert.Equal(new TextFormat(false, false), TextFormat.Detect(Encoding.UTF8.GetBytes("a\r\nb\nc\n")));
         Assert.Equal("çay", TextFormat.Decode(Bom.Concat(Encoding.UTF8.GetBytes("çay")).ToArray()));
     }
+
+    [Fact]
+    public void State_files_with_utf8_bom_are_read()
+    {
+        using var v = new TempVault();
+        v.Writer().Create("A.md", "a");
+        string journal = v.Full(".iplik/gunluk.json");
+        File.WriteAllBytes(journal, Bom.Concat(File.ReadAllBytes(journal)).ToArray());
+        Assert.Single(v.Writer().Journal());
+        Assert.Empty(Directory.GetFiles(v.Full(".iplik"), "gunluk.json.bozuk-*"));
+    }
 }

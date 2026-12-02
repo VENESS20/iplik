@@ -3,7 +3,7 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** Geliştirme aşamasında. Hazır olanlar: çekirdek (1.–2. taş), Claude için MCP sunucusu (3. taş) ve ana pencere (4. taş). 268 test geçiyor. Bugünün notu, hızlı yakalama, ayarlar penceresi ve Kozmos henüz yok.
+> **Durum:** Geliştirme aşamasında. Hazır olanlar: çekirdek, Claude için MCP sunucusu, ana pencere, not işlemleri, bugünün notu, hızlı yakalama ve ayarlar (1.–5. taş). 287 test geçiyor. Kozmos (bağlantı haritası) ve ölçüm/bitiş taşı henüz yok.
 > Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek ve MCP API](docs/CONTRACT.md)
 
 ## Planlanan özellikler (v1)
@@ -68,7 +68,7 @@ Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur 
    }
    ```
 
-5. **Yazma izni** (isteğe bağlı): Uygulama hazır olunca bu ayar Ayarlar → Claude'dan açılacak. Şimdilik `%AppData%\Iplik\settings.json` dosyasına şunu yazın:
+5. **Yazma izni** (isteğe bağlı): İplik'te **Ayarlar → Claude** sekmesinden açılır. Aynı sekmede kapalı klasörler, kopyalanabilir kurulum komutları ve "Bağlantıyı sına" düğmesi var. Elle düzenlemek isterseniz `%AppData%\Iplik\settings.json`:
 
    ```json
    { "Claude": { "AllowWrite": true, "HiddenFolders": ["Özel"] } }
@@ -120,6 +120,11 @@ $env:IPLIK_DATA_DIRECTORY = "$env:TEMP\iplik-deneme"; dotnet run -c Release --pr
 | `Ctrl+Tık` | Bağlantıyı aç; henüz yoksa oluştur |
 | `[[` / `#` | Not adı / etiket tamamlama |
 | `Ctrl+S`, `Ctrl+W`, `Ctrl+Tab` | Hemen kaydet, sekmeyi kapat, sekmeler arası geç |
+| `Ctrl+T` | Bugünün notu (yoksa şablondan oluşturulur); ◀ ▶ ile günlük notlar arasında gezinme |
+| `Ctrl+Alt+I` (her yerde) | Hızlı yakalama kutusu: Enter bugünün notuna (veya gelen kutusuna) `- SS:dd metin` ekler |
+| `F2` | Yeniden adlandır / taşı (bütün bağlantılar güncellenir, önce onay istenir) |
+| `Del` (ağaçta) | Çöpe taşı (kalıcı silmez) |
+| `Ctrl+Alt+Z` | Son dosya işlemini geri al (oluşturma, yeniden adlandırma, çöp, Claude'un yazdıkları…) |
 
 Kaydet düğmesi yoktur: yazdıktan 1 sn sonra otomatik kaydedilir. Not dışarıda (Obsidian, Claude, Git) değişirse kaydedilmemiş değişiklik yoksa sessizce yenilenir, varsa sarı şerit çıkar: **Diskteki sürümü al / Benimkini koru / Farkı göster**.
 

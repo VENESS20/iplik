@@ -1,6 +1,6 @@
-# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–4. taş
+# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–5. taş
 
-`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 268/268 test).
+`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 287/287 test).
 Bu belge üç bölümden oluşur:
 - 1. taş: okuma, dizin, arama
 - 2. taş: yazma, güvenlik, ayarlar
@@ -259,3 +259,60 @@ if (!VaultPaths.TryResolve(kasa, kullaniciYolu, out SafePath? guvenli, out PathE
 - Henüz yok: tam ekran oyun algılama, arka plan dizin yenilemesini erteleme, koyu tema, ayarlar penceresi, yeniden adlandırma ve çöp arayüzü (5. taş), Kozmos (6. taş).
 - Okuma görünümünde tablolar ve resimler düz metin olarak gösterilir. Dış bağlantılar (https) tıklanınca açılmaz.
 - `[[` tamamlaması en çok 15 öneri gösterir.
+
+
+---
+
+# 5. taş: not işlemleri, günlük not, hızlı yakalama, ayarlar
+
+## Çekirdek (`Iplik.Core.Writing`)
+
+```csharp
+NoteTemplates.Expand(metin, yerelZaman, baslik);       // {{tarih}} {{saat}} {{başlık}} {{baslik}}
+NoteTemplates.List(snapshot, ayar);                    // ayar.TemplatesFolder altındaki notlar
+DailyNotes.PathFor(ayar, gun);                         // "Günlük/2026-12-02.md" (boş klasör = kök)
+DailyNotes.InitialText(ayar, snapshot, gun);           // ayar.DailyTemplate varsa genişletilmiş şablon, yoksa "# yyyy-MM-dd"
+DailyNotes.TryGetDate(ayar, yol, out tarih);
+QuickCapture.TargetPath(ayar, zaman);                  // günlük not veya ayar.InboxNote
+QuickCapture.Append(yazici, ayar, snapshot, metin, zaman, prefix: null, target: null);  // "- SS:dd metin", sonraki satırlar "  " girintili
+```
+
+MCP `gunluge_ekle` aynı `QuickCapture.Append`'i `prefix: "(Claude) "` ile çağırır. Gizlilik denetimleri MCP'de kalır.
+
+## Uygulama
+
+- `MainViewModel` (partial `MainViewModel.Operations.cs`):
+  - yeniden adlandırma: `PlanRename` / `PlanFolderRename` → `ApplyRename`
+  - çöp: `TrashNote`, `TrashItems`, `RestoreFromTrash`, `DeleteForever`
+  - geçmiş: `History(onlyClaude)`, `Undo(entry)`, `UndoLast(source)`
+  - günlük not ve şablon: `OpenToday`, `OpenAdjacentDaily`, `Templates`, `NewFromTemplate`
+  - hızlı yakalama: `Capture`
+  - `Now` testte sabitlenir.
+- `ApplyRename` açık sekmeleri yeni yola taşır (`NoteTabViewModel.Retarget`) ve dizine değişiklikleri hemen bildirir. `Undo` da yeniden adlandırmada sekmeleri geri taşır, ardından tam yeniden tarama yapar.
+- Hızlı yakalama hedef not açıksa önce onu kaydeder. Böylece ekleme çakışma şeridi açmaz, sekme sessizce yenilenir.
+- `SettingsViewModel` bir kopya üzerinde çalışır:
+  - `TryApply` doğrular; hata varsa hedef ayarlar değişmez.
+  - Claude Code komutunu ve Claude Desktop JSON'unu üretir.
+  - `FindMcpExe` sunucuyu uygulamanın yanında veya geliştirme düzeninde arar.
+  - `TestConnectionAsync` sunucuyu `--sina` ile çalıştırır.
+- `Services/SystemServices.cs`:
+  - `Fullscreen.IsActive` (`SHQueryUserNotificationState`; yoklama yok, gerektiğinde sorulur)
+  - `GlobalHotkey` (`RegisterHotKey`, `MOD_NOREPEAT`)
+  - `StartupRegistration` (HKCU Run, `--tepside`)
+  - `Palette` (açık/koyu; "sistem" Windows uygulama temasını okur; fırçalar `DynamicResource` ile anında değişir)
+- Tam ekran oyun ön plandayken:
+  - hızlı yakalama kutusu açılmaz (isteğe bağlı tepsi bildirimi gösterilir)
+  - `VaultSession.IsBusy` bekleyen dizin yenilemesini 10 sn aralıklarla erteler; değişiklikler kaybolmaz
+- JSON durum ve ayar dosyaları UTF-8 BOM ile kaydedilmiş olsa da okunur (`FileOps.WithoutBom`).
+
+## Kısayollar
+
+`Ctrl+T` bugünün notu, `F2` yeniden adlandır/taşı, `Del` (ağaçta) çöpe taşı, `Ctrl+Alt+Z` son dosya işlemini geri al, genel `Ctrl+Alt+I` hızlı yakalama (ayarlanabilir).
+
+## Bilinen sınırlar (5. taş)
+
+- Kısayol sapması: SPEC'teki `Ctrl+Shift+Z` yerine `Ctrl+Alt+Z`, çünkü düzenleyicide `Ctrl+Shift+Z` metin için "yinele" kısayoludur.
+- Düzenleyicinin kaydırma çubuğu koyu temada açık renkte kalıyor.
+- Tam ekran davranışı gerçek bir oyunla denenmedi.
+- Yazma izni açıldıktan sonra MCP araçlarının görünmesi için Claude oturumu yeniden başlatılmalı.
+- Klasör silme (çöpe) arayüzü yok; yalnız notlar tek tek çöpe taşınır.

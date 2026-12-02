@@ -5,23 +5,29 @@ using Iplik.App.Services;
 using Iplik.App.ViewModels;
 using Iplik.App.Views;
 using Iplik.Core.Settings;
+using Iplik.Core.Writing;
 
 namespace Iplik.App;
 
 /// <summary>
-/// Giriş noktası: tek örnek, ayarlar, kasa seçimi, arka planda dizinleme, tepsi. Ana pencere kapatılınca
-/// yok edilir (bellekten çıkar); uygulama tepside yaşamaya devam eder ("kapatınca çık" ayarı kapalıysa).
+/// Giriş noktası: tek örnek, ayarlar, tema, kasa seçimi, arka planda dizinleme, tepsi, genel kısayol.
+/// Ana pencere kapatılınca yok edilir; uygulama tepside yaşamaya devam eder ("kapatınca tepside kal" açıksa).
 /// </summary>
 public partial class App : Application
 {
     private SingleInstance? _single;
     private TrayIcon? _tray;
+    private GlobalHotkey? _hotkey;
     private VaultSession? _session;
     private MainViewModel? _vm;
     private MainWindow? _window;
+    private QuickCaptureWindow? _capture;
     private AppPaths _paths = AppPaths.Default();
     private IplikSettings _settings = new();
     private bool _exiting;
+
+    /// <summary>Etkin tema renkleri.</summary>
+    public Palette Palette { get; private set; } = Palette.Light;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -48,7 +54,9 @@ public partial class App : Application
             ErrorLog.Write("ayarlar", new InvalidDataException(warning));
         }
 
-        string? vault = ArgValue(e.Args, "--kasa") ?? _settings.VaultPath;
+        ApplyTheme();
+        string? argVault = ArgValue(e.Args, "--kasa");
+        string? vault = argVault ?? _settings.VaultPath;
         if (string.IsNullOrWhiteSpace(vault) || !Directory.Exists(vault))
         {
             vault = PickVault();
@@ -59,28 +67,39 @@ public partial class App : Application
             }
         }
 
-        if (!string.Equals(_settings.VaultPath, vault, StringComparison.OrdinalIgnoreCase) && ArgValue(e.Args, "--kasa") is null)
+        if (argVault is null && !string.Equals(_settings.VaultPath, vault, StringComparison.OrdinalIgnoreCase))
         {
             _settings.VaultPath = vault;
             SaveSettings();
         }
 
         var ui = new WpfDispatcher(Dispatcher);
-        _session = new VaultSession(vault, _paths, ui);
+        _session = new VaultSession(vault, _paths, ui) { IsBusy = Fullscreen.IsActive };
         _vm = new MainViewModel(_session, _settings, ui, new DispatcherDebouncerFactory());
-        _ = StartSessionAsync(_session);
+        _ = StartSessionAsync(_session, _settings.TrashRetentionDays);
 
-        _tray = new TrayIcon(ShowMainWindow, ExitApp);
+        _tray = new TrayIcon(ShowMainWindow, ExitApp, new (string, Action)[]
+        {
+            ("Hızlı yakala", OnCaptureHotkey),
+            ("Bugünün notu", () => { ShowMainWindow(); _vm.OpenToday(); }),
+            ("Ayarlar…", () => OpenSettings(null)),
+        });
+        RegisterHotkey(showWarning: true);
         _single.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
         SessionEnding += (_, _) => _vm?.SaveAll();
-        ShowMainWindow();
+
+        if (!e.Args.Contains("--tepside", StringComparer.OrdinalIgnoreCase))
+        {
+            ShowMainWindow();
+        }
     }
 
-    private static async Task StartSessionAsync(VaultSession session)
+    private static async Task StartSessionAsync(VaultSession session, int retentionDays)
     {
         try
         {
             await session.StartAsync();
+            await Task.Run(() => session.Writer.PurgeTrash(retentionDays));
         }
         catch (Exception ex)
         {
@@ -117,6 +136,110 @@ public partial class App : Application
         }
 
         _window.Activate();
+    }
+
+    // ------------------------------------------------------------------ hızlı yakalama
+
+    private void RegisterHotkey(bool showWarning)
+    {
+        _hotkey ??= new GlobalHotkey();
+        _hotkey.Pressed -= OnCaptureHotkey;
+        _hotkey.Pressed += OnCaptureHotkey;
+        if (HotkeyGesture.TryParse(_settings.CaptureHotkey, out var gesture) && !_hotkey.Register(gesture!) && showWarning)
+        {
+            _tray?.ShowInfo("İplik", $"{_settings.CaptureHotkey} kısayolu başka bir program tarafından kullanılıyor. Ayarlardan değiştirebilirsiniz.");
+        }
+    }
+
+    /// <summary>
+    /// Genel kısayol: hızlı yakalama kutusu. Tam ekran oyun/sunum ön plandaysa kutu AÇILMAZ; isteğe bağlı olarak
+    /// tepside kısa bildirim gösterilir.
+    /// </summary>
+    private void OnCaptureHotkey()
+    {
+        if (_vm is null || _exiting)
+        {
+            return;
+        }
+
+        if (Fullscreen.IsActive())
+        {
+            if (_settings.FullscreenNotify)
+            {
+                _tray?.ShowInfo("İplik", "Tam ekran uygulama açıkken hızlı yakalama kutusu açılmaz.");
+            }
+
+            return;
+        }
+
+        if (_capture is not null)
+        {
+            _capture.Activate();
+            return;
+        }
+
+        string target = QuickCapture.TargetPath(_settings, DateTime.Now);
+        _capture = new QuickCaptureWindow(Iplik.Core.Vault.VaultPath.NameOf(target), text => _vm.Capture(text));
+        _capture.Closed += (_, _) => _capture = null;
+        _capture.Show();
+    }
+
+    // ------------------------------------------------------------------ ayarlar
+
+    /// <summary>Ayarlar penceresini açar; kaydedilirse ayarları hemen uygular.</summary>
+    public void OpenSettings(Window? owner)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var svm = new SettingsViewModel(_settings, _session.Root, SettingsViewModel.FindMcpExe());
+        var window = new SettingsWindow(svm, ApplySettings, ChangeVault) { Owner = owner ?? _window };
+        if (window.Owner is null)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        window.ShowDialog();
+    }
+
+    private bool ApplySettings(SettingsViewModel svm)
+    {
+        if (!svm.TryApply(_settings))
+        {
+            return false;
+        }
+
+        SaveSettings();
+        ApplyTheme();
+        _window?.ApplyEditorSettings();
+        RegisterHotkey(showWarning: true);
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (exe is not null && exe.EndsWith("Iplik.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                new StartupRegistration().Set(_settings.StartWithWindows, exe);
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            ErrorLog.Write("Windows ile başlat", ex);
+        }
+
+        if (_vm is not null)
+        {
+            _vm.Status = "Ayarlar kaydedildi.";
+        }
+
+        return true;
+    }
+
+    private void ApplyTheme()
+    {
+        Palette = Palette.For(_settings.Theme);
+        Palette.Apply(Resources);
     }
 
     /// <summary>Kasa klasörü seçtirir; iptal edilirse null.</summary>
@@ -161,6 +284,7 @@ public partial class App : Application
         {
             _vm?.SaveAll();
             _session?.SaveCache();
+            _capture?.Close();
             _window?.Close();
             _vm?.Dispose();
             _session?.Dispose();
@@ -170,6 +294,7 @@ public partial class App : Application
             ErrorLog.Write("çıkış", ex);
         }
 
+        _hotkey?.Dispose();
         _tray?.Dispose();
         _single?.Dispose();
         Shutdown();

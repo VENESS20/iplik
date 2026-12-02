@@ -13,20 +13,30 @@ namespace Iplik.App.Editing;
 /// </summary>
 public sealed class MarkdownColorizer : DocumentColorizingTransformer
 {
-    private static readonly Brush HeadingBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x3A, 0x5F)));
-    private static readonly Brush LinkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB)));
-    private static readonly Brush GhostBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x93, 0x9A, 0xA6)));
-    private static readonly Brush TagBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xA1, 0x6A, 0x00)));
-    private static readonly Brush CodeBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x6B, 0x4F, 0x8A)));
-    private static readonly Brush CodeBack = Freeze(new SolidColorBrush(Color.FromRgb(0xF0, 0xEE, 0xF4)));
-    private static readonly Brush DimBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x98)));
     private static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
 
     private readonly Func<string, bool> _isLink;
+    private readonly Brush HeadingBrush;
+    private readonly Brush LinkBrush;
+    private readonly Brush GhostBrush;
+    private readonly Brush TagBrush;
+    private readonly Brush CodeBrush;
+    private readonly Brush CodeBack;
+    private readonly Brush DimBrush;
     private ITextSourceVersion? _version;
     private LineContext? _context;
 
-    public MarkdownColorizer(Func<string, bool> isLink) => _isLink = isLink;
+    public MarkdownColorizer(Func<string, bool> isLink, Iplik.App.Services.Palette palette)
+    {
+        _isLink = isLink;
+        HeadingBrush = Freeze(new SolidColorBrush(palette.Heading));
+        LinkBrush = Freeze(new SolidColorBrush(palette.Link));
+        GhostBrush = Freeze(new SolidColorBrush(palette.Ghost));
+        TagBrush = Freeze(new SolidColorBrush(palette.Tag));
+        CodeBrush = Freeze(new SolidColorBrush(palette.Code));
+        CodeBack = Freeze(new SolidColorBrush(palette.CodeBack));
+        DimBrush = Freeze(new SolidColorBrush(palette.Dim));
+    }
 
     protected override void ColorizeLine(DocumentLine line)
     {
@@ -63,7 +73,7 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
         }
     }
 
-    private static void Apply(VisualLineElement el, Token token)
+    private void Apply(VisualLineElement el, Token token)
     {
         var p = el.TextRunProperties;
         switch (token.Kind)

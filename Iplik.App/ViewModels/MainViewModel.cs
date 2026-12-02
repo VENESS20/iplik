@@ -19,7 +19,7 @@ public sealed record OutgoingItem(string Display, string? Path, bool IsGhost, in
 /// giden bağlantılar, başlıklar), hızlı geçiş ve arama. Pencere kapatılınca (tepside kalınca) bu nesne yaşar,
 /// görünüm yok edilir; yeniden açılınca aynı sekmeler gelir.
 /// </summary>
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     public const int MaxTabs = 8;
 
@@ -91,6 +91,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             Raise();
             Raise(nameof(HasActiveTab));
+            Raise(nameof(IsActiveDaily));
             RefreshSidePanels();
         }
     }

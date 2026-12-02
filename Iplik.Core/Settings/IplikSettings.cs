@@ -164,7 +164,7 @@ public sealed class IplikSettings
         try
         {
             settings = File.Exists(path)
-                ? JsonSerializer.Deserialize<IplikSettings>(File.ReadAllBytes(path), Json) ?? new IplikSettings()
+                ? JsonSerializer.Deserialize<IplikSettings>(Writing.FileOps.WithoutBom(File.ReadAllBytes(path)), Json) ?? new IplikSettings()
                 : new IplikSettings();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -208,7 +208,8 @@ public sealed class IplikSettings
             MaxLineWidth = Fix("satır genişliği", 760d);
         }
 
-        DailyFolder = CleanFolder(DailyFolder, "Günlük", "günlük klasörü");
+        // Boş günlük klasörü geçerlidir: günlük notlar kasa kökünde durur.
+        DailyFolder = DailyFolder is not null && DailyFolder.Trim().Length == 0 ? string.Empty : CleanFolder(DailyFolder, "Günlük", "günlük klasörü");
         TemplatesFolder = CleanFolder(TemplatesFolder, "Şablonlar", "şablon klasörü");
         ProjectsFolder = CleanFolder(ProjectsFolder, "Projeler", "proje klasörü");
 

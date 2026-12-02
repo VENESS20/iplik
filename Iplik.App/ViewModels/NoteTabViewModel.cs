@@ -230,6 +230,16 @@ public sealed class NoteTabViewModel : ObservableObject, IDisposable
         return Save();
     }
 
+    /// <summary>Not yeniden adlandırıldı/taşındı: sekme yeni yolu izler.</summary>
+    public void Retarget(string newPath)
+    {
+        Path = newPath;
+        if (File.Exists(FullPath) && !IsDirty)
+        {
+            LoadedModifiedUtc = File.GetLastWriteTimeUtc(FullPath);
+        }
+    }
+
     public IReadOnlyList<DiffLine> Diff() => LineDiff.Compute(DiskText ?? string.Empty, Text);
 
     /// <summary>Okuma görünümünde görev kutusunu çevirir.</summary>

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using Iplik.Core.Paths;
 using Iplik.Core.Writing;
 using ModelContextProtocol.Server;
@@ -88,38 +87,9 @@ public sealed class IplikWriteTools
         }
 
         var now = _vault.Clock.UtcNow.ToLocalTime();
-        if (existing is null)
-        {
-            var created = _vault.Writer.Create(path, DailyTemplate(now));
-            if (!created.Success && created.Error != WriteError.AlreadyExists)
-            {
-                return Report("gunluge_ekle", created, string.Empty);
-            }
-        }
-
-        string line = "- " + now.ToString("HH:mm", CultureInfo.InvariantCulture) + " (Claude) "
-                      + icerik.Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal).Trim();
-        var result = _vault.Writer.Append(path, line);
+        string single = icerik.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        var result = QuickCapture.Append(_vault.Writer, _vault.Settings, _vault.Visible(), single, now, prefix: "(Claude) ", target: path);
         return Report("gunluge_ekle", result, $"Eklendi: {result.Path}");
-    }
-
-    private string DailyTemplate(DateTime now)
-    {
-        string date = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        string? template = _vault.Settings.DailyTemplate;
-        if (!string.IsNullOrWhiteSpace(template))
-        {
-            var note = _vault.Visible().TryGet(template);
-            if (note is not null && note.IsParsed)
-            {
-                return note.Text
-                    .Replace("{{tarih}}", date, StringComparison.Ordinal)
-                    .Replace("{{saat}}", now.ToString("HH:mm", CultureInfo.InvariantCulture), StringComparison.Ordinal)
-                    .Replace("{{başlık}}", date, StringComparison.Ordinal);
-            }
-        }
-
-        return $"# {date}\n\n";
     }
 
     private void EnsureAllowed(string tool, string? path)

@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _vm;
     private readonly App _app;
     private readonly Dictionary<NoteTabViewModel, TextDocument> _documents = new();
-    private readonly MarkdownColorizer _colorizer;
+    private MarkdownColorizer _colorizer;
     private CompletionWindow? _completion;
     private bool _completionIsTag;
     private bool _syncing;
@@ -38,19 +38,14 @@ public partial class MainWindow : Window
         DataContext = vm;
         Icon = Iplik.App.Services.AppIcon.CreateImageSource(32);
 
-        Editor.FontFamily = new System.Windows.Media.FontFamily(vm.Settings.FontFamily);
-        Editor.FontSize = vm.Settings.FontSize;
-        if (vm.Settings.MaxLineWidth > 0)
-        {
-            Editor.MaxWidth = vm.Settings.MaxLineWidth + 48;
-        }
 
         Editor.Options.EnableHyperlinks = false;
         Editor.Options.EnableEmailHyperlinks = false;
         Editor.Options.HighlightCurrentLine = false;
         Editor.Options.ConvertTabsToSpaces = false;
-        _colorizer = new MarkdownColorizer(target => _vm.Snapshot.Resolve(target, _vm.ActiveTab?.Path) is not null);
+        _colorizer = CreateColorizer();
         Editor.TextArea.TextView.LineTransformers.Add(_colorizer);
+        ApplyEditorSettings();
         Editor.TextChanged += OnEditorTextChanged;
         Editor.TextArea.TextEntered += OnTextEntered;
         Editor.TextArea.PreviewMouseLeftButtonDown += OnEditorMouseDown;
@@ -106,7 +101,7 @@ public partial class MainWindow : Window
     {
         if (tab.ReadMode)
         {
-            Reader.Document = ReadViewRenderer.Render(tab.Text, _vm.Settings.FontSize, OpenReadLink, line => tab.ToggleTaskLine(line));
+            Reader.Document = ReadViewRenderer.Render(tab.Text, _vm.Settings.FontSize, OpenReadLink, line => tab.ToggleTaskLine(line), _app.Palette);
             Reader.Visibility = Visibility.Visible;
             Editor.Visibility = Visibility.Collapsed;
         }
@@ -426,7 +421,29 @@ public partial class MainWindow : Window
                     CycleTab(1);
                     e.Handled = true;
                     break;
+                case Key.T:
+                    _vm.OpenToday();
+                    e.Handled = true;
+                    break;
             }
+        }
+        else if (mods == (ModifierKeys.Control | ModifierKeys.Alt) && key == Key.Z)
+        {
+            _vm.UndoLast();
+            e.Handled = true;
+        }
+        else if (mods == ModifierKeys.None && key == Key.F2)
+        {
+            if (Tree.IsKeyboardFocusWithin && SelectedNode is { } node)
+            {
+                RenameNode(node.Path, node.IsFolder);
+            }
+            else if (_vm.ActiveTab is { } tab)
+            {
+                RenameNode(tab.Path, isFolder: false);
+            }
+
+            e.Handled = true;
         }
         else if (mods == (ModifierKeys.Control | ModifierKeys.Shift))
         {
@@ -557,6 +574,11 @@ public partial class MainWindow : Window
             _vm.OpenNote(node.Path);
             e.Handled = true;
         }
+        else if (e.Key == Key.Delete && Tree.SelectedItem is TreeNode { IsFolder: false } trashed)
+        {
+            _vm.TrashNote(trashed.Path);
+            e.Handled = true;
+        }
     }
 
     private void OnSearchResultClick(object sender, RoutedEventArgs e)
@@ -682,6 +704,148 @@ public partial class MainWindow : Window
         if (_vm.ActiveTab is { } tab)
         {
             new DiffWindow(tab.Title, tab.Diff()) { Owner = this }.ShowDialog();
+        }
+    }
+
+    // ------------------------------------------------------------------ ayarlar ve tema
+
+    private MarkdownColorizer CreateColorizer()
+        => new(target => _vm.Snapshot.Resolve(target, _vm.ActiveTab?.Path) is not null, _app.Palette);
+
+    /// <summary>Yazı tipi, satır genişliği ve tema renklerini (ayarlar değişince) uygular.</summary>
+    public void ApplyEditorSettings()
+    {
+        Editor.FontFamily = new System.Windows.Media.FontFamily(_vm.Settings.FontFamily);
+        Editor.FontSize = _vm.Settings.FontSize;
+        Editor.MaxWidth = _vm.Settings.MaxLineWidth > 0 ? _vm.Settings.MaxLineWidth + 48 : double.PositiveInfinity;
+        Editor.TextArea.TextView.LineTransformers.Remove(_colorizer);
+        _colorizer = CreateColorizer();
+        Editor.TextArea.TextView.LineTransformers.Add(_colorizer);
+        Editor.TextArea.TextView.Redraw();
+        if (_shownTab is { ReadMode: true })
+        {
+            UpdateMode(_shownTab);
+        }
+    }
+
+    // ------------------------------------------------------------------ not işlemleri
+
+    private void OnToday(object sender, RoutedEventArgs e) => _vm.OpenToday();
+
+    private void OnPrevDay(object sender, RoutedEventArgs e) => _vm.OpenAdjacentDaily(-1);
+
+    private void OnNextDay(object sender, RoutedEventArgs e) => _vm.OpenAdjacentDaily(1);
+
+    private void OnTemplate(object sender, RoutedEventArgs e) => NewFromTemplate(null);
+
+    private void OnHistory(object sender, RoutedEventArgs e) => new TrashHistoryWindow(_vm, claudeFirst: false) { Owner = this }.ShowDialog();
+
+    private void OnSettings(object sender, RoutedEventArgs e) => _app.OpenSettings(this);
+
+    private TreeNode? SelectedNode => Tree.SelectedItem as TreeNode;
+
+    private string SelectedFolder => SelectedNode is { } n ? (n.IsFolder ? n.Path : Iplik.Core.Vault.VaultPath.FolderOf(n.Path)) : string.Empty;
+
+    private void OnTreeRightClick(object sender, MouseButtonEventArgs e)
+    {
+        var source = e.OriginalSource as DependencyObject;
+        while (source is not null and not TreeViewItem)
+        {
+            source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+        }
+
+        if (source is TreeViewItem item)
+        {
+            item.IsSelected = true;
+            item.Focus();
+        }
+    }
+
+    private void OnTreeNewNote(object sender, RoutedEventArgs e) => _vm.NewNote(SelectedFolder);
+
+    private void OnTreeTemplate(object sender, RoutedEventArgs e) => NewFromTemplate(SelectedFolder);
+
+    private void OnTreeRename(object sender, RoutedEventArgs e)
+    {
+        if (SelectedNode is { } node)
+        {
+            RenameNode(node.Path, node.IsFolder);
+        }
+    }
+
+    private void OnTreeTrash(object sender, RoutedEventArgs e)
+    {
+        if (SelectedNode is { IsFolder: false } node)
+        {
+            _vm.TrashNote(node.Path);
+        }
+    }
+
+    private void RenameNode(string path, bool isFolder)
+    {
+        string initial = isFolder ? path : Iplik.Core.Vault.VaultPath.StripNoteExtension(path);
+        string? input = InputDialog.Ask(this, isFolder ? "Klasörü yeniden adlandır / taşı" : "Yeniden adlandır / taşı",
+            "Yeni ad. Başka bir klasöre taşımak için kasa köküne göre yolu yazın (örn. Arşiv/Ad). Bağlantılar güncellenir.", initial);
+        if (input is null || input.Trim() == initial)
+        {
+            return;
+        }
+
+        string? error;
+        var plan = isFolder ? _vm.PlanFolderRename(path, input, out error) : _vm.PlanRename(path, input, out error);
+        if (plan is null)
+        {
+            MessageBox.Show(this, error ?? "Yeniden adlandırılamadı.", "İplik", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string question = $"{plan.FileCount} dosyada {plan.LinkCount} bağlantı yeni ada göre güncellenecek. "
+                          + "İşlem tek adımda geri alınabilir (Ctrl+Alt+Z)." + Environment.NewLine + Environment.NewLine + "Devam edilsin mi?";
+        if (plan.LinkCount > 0 && MessageBox.Show(this, question, "Yeniden adlandır", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _vm.ApplyRename(plan);
+    }
+
+    private void NewFromTemplate(string? folder)
+    {
+        var templates = _vm.Templates();
+        if (templates.Count == 0)
+        {
+            _vm.Status = $"Şablon yok: '{_vm.Settings.TemplatesFolder}' klasörüne bir not koyun.";
+            return;
+        }
+
+        var list = new ListBox { MinWidth = 320, MaxHeight = 360, DisplayMemberPath = "Name" };
+        foreach (var t in templates)
+        {
+            list.Items.Add(t);
+        }
+
+        list.SelectedIndex = 0;
+        var ok = new Button { Content = "Oluştur", IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 10, 8, 0) };
+        var cancel = new Button { Content = "Vazgeç", IsCancel = true, MinWidth = 80, Margin = new Thickness(0, 10, 0, 0) };
+        var dialog = new Window
+        {
+            Title = "Şablondan yeni not",
+            Owner = this,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(14),
+                Children = { list, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } } },
+            },
+        };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        list.MouseDoubleClick += (_, _) => dialog.DialogResult = true;
+        if (dialog.ShowDialog() == true && list.SelectedItem is NoteEntry template)
+        {
+            _vm.NewFromTemplate(template, folder);
         }
     }
 

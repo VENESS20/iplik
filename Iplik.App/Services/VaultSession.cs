@@ -145,6 +145,11 @@ public sealed class VaultSession : IDisposable
 
     public bool IsReady { get; private set; }
 
+    /// <summary>
+    /// true dönerse (örn. tam ekran oyun) bekleyen dizin yenilemesi 10 sn sonraya ertelenir; değişiklikler kaybolmaz.
+    /// </summary>
+    public Func<bool>? IsBusy { get; set; }
+
     /// <summary>Yeni görüntü ve (artımlıysa) değişiklikler; tam yeniden taramada değişiklik listesi null.</summary>
     public event Action<VaultSnapshot, IReadOnlyList<VaultChange>?>? SnapshotChanged;
 
@@ -282,6 +287,12 @@ public sealed class VaultSession : IDisposable
 
         try
         {
+            if (IsBusy?.Invoke() == true)
+            {
+                _collectTimer.Change(10_000, Timeout.Infinite);
+                return;
+            }
+
             List<RawChange> batch;
             lock (_pending)
             {
@@ -325,7 +336,8 @@ public sealed class VaultSession : IDisposable
         }
     }
 
-    private void Rescan()
+    /// <summary>Tam yeniden tarama (çağıran iş parçacığında).</summary>
+    public void Rescan()
     {
         var s = VaultIndex.Build(Source);
         lock (_gate)

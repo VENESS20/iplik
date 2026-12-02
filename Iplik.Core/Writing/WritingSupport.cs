@@ -83,6 +83,10 @@ internal static class FileOps
 {
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
+    /// <summary>Baştaki UTF-8 BOM'u atar (Not Defteri/PowerShell ile kaydedilen JSON dosyaları için).</summary>
+    public static ReadOnlySpan<byte> WithoutBom(byte[] bytes)
+        => bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? bytes.AsSpan(3) : bytes;
+
     public static string? HashFile(string full) => File.Exists(full) ? Hash(File.ReadAllBytes(full)) : null;
 
     /// <summary>
@@ -344,7 +348,7 @@ internal sealed class VaultState
     {
         try
         {
-            return File.Exists(file) ? JsonSerializer.Deserialize<T>(File.ReadAllBytes(file), Json) : null;
+            return File.Exists(file) ? JsonSerializer.Deserialize<T>(FileOps.WithoutBom(File.ReadAllBytes(file)), Json) : null;
         }
         catch (JsonException)
         {

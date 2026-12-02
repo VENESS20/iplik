@@ -110,4 +110,17 @@ public class SettingsTests
     [InlineData("Ctrl+I+Alt")]
     [InlineData("Ctrl+Bilinmeyen")]
     public void Invalid_hotkeys(string? text) => Assert.False(HotkeyGesture.TryParse(text, out _));
+
+    [Fact]
+    public void Settings_file_with_utf8_bom_is_read()
+    {
+        using var v = new TempVault();
+        string path = Path.Combine(v.Base, "settings.json");
+        File.WriteAllText(path, "{ \"Theme\": \"koyu\", \"Claude\": { \"AllowWrite\": true } }", new System.Text.UTF8Encoding(true));
+        Assert.Equal(0xEF, File.ReadAllBytes(path)[0]);
+        var s = IplikSettings.Load(path, out string? warning);
+        Assert.Null(warning);
+        Assert.Equal("koyu", s.Theme);
+        Assert.True(s.Claude.AllowWrite);
+    }
 }
