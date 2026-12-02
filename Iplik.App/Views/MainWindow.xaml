@@ -49,6 +49,7 @@
                         <Button Style="{StaticResource DuzButon}" Click="OnNextDay" ToolTip="Sonraki günlük not" Content="▶"
                                 Visibility="{Binding IsActiveDaily, Converter={StaticResource BoolVis}}" />
                         <Button Style="{StaticResource DuzButon}" Click="OnTemplate" ToolTip="Şablondan yeni not" Content="Şablon…" />
+                        <Button Style="{StaticResource DuzButon}" Click="OnKozmos" ToolTip="Kozmos: bağlantı haritası (Ctrl+G)" Content="Kozmos" />
                         <Button Style="{StaticResource DuzButon}" Click="OnHistory" ToolTip="Çöp, işlem geçmişi ve Claude'un değişiklikleri (geri al: Ctrl+Alt+Z)" Content="Çöp ve geçmiş" />
                         <Button Style="{StaticResource DuzButon}" Click="OnSettings" ToolTip="Ayarlar" Content="Ayarlar" />
                     </StackPanel>

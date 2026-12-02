@@ -1,6 +1,6 @@
-# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–5. taş
+# Çekirdek (Core), MCP ve uygulama sözleşmesi — 1.–6. taş
 
-`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 287/287 test).
+`Iplik.Core`, `Iplik.Mcp` ve `Iplik.Tests` Claude tarafından yazıldı ve **derlenip test edildi** (.NET SDK 8.0.428, Release, 0 uyarı / 0 hata, 298/298 test).
 Bu belge üç bölümden oluşur:
 - 1. taş: okuma, dizin, arama
 - 2. taş: yazma, güvenlik, ayarlar
@@ -316,3 +316,48 @@ MCP `gunluge_ekle` aynı `QuickCapture.Append`'i `prefix: "(Claude) "` ile çağ
 - Tam ekran davranışı gerçek bir oyunla denenmedi.
 - Yazma izni açıldıktan sonra MCP araçlarının görünmesi için Claude oturumu yeniden başlatılmalı.
 - Klasör silme (çöpe) arayüzü yok; yalnız notlar tek tek çöpe taşınır.
+
+
+---
+
+# 6. taş: Kozmos
+
+## Çekirdek (`Iplik.Core.Graph`)
+
+```csharp
+var g = GraphModel.Global(snapshot, new GraphFilter(IncludeGhosts: true, OnlyLinked: false, Tag: "proje", Folder: null), maxNodes: 2000);
+var y = GraphModel.Local(snapshot, "Kavramlar/Zettelkasten.md", depth: 2, GraphFilter.Default);   // merkez: y.CenterIndex
+GraphLayout l = ForceLayout.Compute(g, new LayoutOptions(Iterations: 250, Size: 1000), ct, pinned: null);  // l.X[i], l.Y[i] ∈ [0, 1000]
+```
+
+- `GraphNode` alanları:
+  - `Key`: not yolu veya `"?" + hayalet anahtarı`
+  - `Label`
+  - `Path`: hayaletse null
+  - `IsGhost`
+  - `Group`: en üst klasör, kök için `""`, hayalet için `"?"`
+  - `Degree`: görünümdeki farklı komşu sayısı
+  - `Backlinks`
+- `GraphEdge(From < To, Weight)`: yönsüz; ağırlık iki yöndeki bağlantıların toplamı.
+- Süzgeçler (etiket, klasör) grafiği daraltır. Kenarlar yalnız görünümdeki düğümler arasında kalır. "Yalnız bağlantılı" bu görünüm içindeki bağlantılara bakar. Yerel görünümde süzgeç merkeze uygulanmaz.
+- `ForceLayout`:
+  - belirlenimci (rastgelelik yok; paralel itme her düğüm için sabit sırayla toplanır)
+  - 1.000+ düğümde en çok 160 adım
+  - `pinned` ile sabitlenen düğümler yerinde kalır; bu durumda sonuç sığdırılmaz
+  - iptal edilebilir
+
+## Uygulama
+
+- `KozmosViewModel` grafiği ve yerleşimi arka planda hesaplar; yeni istek eskisini iptal eder. `Release()` pencere kapanınca verileri bırakır.
+- `GraphCanvas` tek `OnRender` içinde çizer: kenarlar tek `StreamGeometry`, düğüm boyu `3 + 1.6·√derece`, renk gruba göre (8 renk), hayaletler içi boş daire. Etiketler 80 düğüme kadar ya da yakınlaştırınca hepsi gösterilir; aksi hâlde yalnız merkez ve üzerine gelinen düğüm.
+- Düğüme tıklamak notu açar. Hayalete tıklamak notu oluşturur.
+
+## Ölçüm
+
+2.000 düğüm, ~10.800 kenar (yapay, yoğun): yerleşim ısınmış hâlde 0,24–0,67 sn; süreçteki ilk çağrı 0,8–1,6 sn.
+
+## Bilinen sınırlar
+
+- Düğüm sürüklemek yerleşimi yeniden hesaplamaz, yalnız o düğümü taşır.
+- Kozmos penceresindeki düğme ve kutular koyu temada açık renkte kalır; okunur, ama temaya uymaz.
+- İlk açılışta 2.000 düğümlük yerleşim 1 sn'yi aşabilir.

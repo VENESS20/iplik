@@ -3,7 +3,7 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** Geliştirme aşamasında. Hazır olanlar: çekirdek, Claude için MCP sunucusu, ana pencere, not işlemleri, bugünün notu, hızlı yakalama ve ayarlar (1.–5. taş). 287 test geçiyor. Kozmos (bağlantı haritası) ve ölçüm/bitiş taşı henüz yok.
+> **Durum:** Geliştirme aşamasında. Hazır olanlar: çekirdek, Claude için MCP sunucusu, ana pencere, not işlemleri, bugünün notu, hızlı yakalama, ayarlar ve Kozmos bağlantı haritası (1.–6. taş). 298 test geçiyor. Kalan iş 7. taş: ölçüm, bellek, ikon, elle test listesi.
 > Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek ve MCP API](docs/CONTRACT.md)
 
 ## Planlanan özellikler (v1)
@@ -125,6 +125,7 @@ $env:IPLIK_DATA_DIRECTORY = "$env:TEMP\iplik-deneme"; dotnet run -c Release --pr
 | `F2` | Yeniden adlandır / taşı (bütün bağlantılar güncellenir, önce onay istenir) |
 | `Del` (ağaçta) | Çöpe taşı (kalıcı silmez) |
 | `Ctrl+Alt+Z` | Son dosya işlemini geri al (oluşturma, yeniden adlandırma, çöp, Claude'un yazdıkları…) |
+| `Ctrl+G` | Kozmos: notların bağlantı haritası. Açık notun çevresi (1–3 adım) veya tüm kasa; etiket, klasör ve hayalet süzgeçleri |
 
 Kaydet düğmesi yoktur: yazdıktan 1 sn sonra otomatik kaydedilir. Not dışarıda (Obsidian, Claude, Git) değişirse kaydedilmemiş değişiklik yoksa sessizce yenilenir, varsa sarı şerit çıkar: **Diskteki sürümü al / Benimkini koru / Farkı göster**.
 

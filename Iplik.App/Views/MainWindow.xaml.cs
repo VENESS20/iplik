@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private bool _completionIsTag;
     private bool _syncing;
     private bool _closed;
+    private KozmosWindow? _kozmos;
     private NoteTabViewModel? _shownTab;
 
     public MainWindow(MainViewModel vm, App app)
@@ -425,6 +426,10 @@ public partial class MainWindow : Window
                     _vm.OpenToday();
                     e.Handled = true;
                     break;
+                case Key.G:
+                    OpenKozmos();
+                    e.Handled = true;
+                    break;
             }
         }
         else if (mods == (ModifierKeys.Control | ModifierKeys.Alt) && key == Key.Z)
@@ -732,6 +737,36 @@ public partial class MainWindow : Window
 
     private void OnToday(object sender, RoutedEventArgs e) => _vm.OpenToday();
 
+    private void OnKozmos(object sender, RoutedEventArgs e) => OpenKozmos();
+
+    /// <summary>Kozmos'u açar (açıksa etkin notta yeniden ortalar).</summary>
+    private void OpenKozmos()
+    {
+        if (_kozmos is not null)
+        {
+            _kozmos.Recenter(_vm.ActiveTab?.Path);
+            _kozmos.Activate();
+            return;
+        }
+
+        var kvm = new KozmosViewModel(() => _vm.Snapshot, new Iplik.App.Infrastructure.WpfDispatcher(Dispatcher), work => Task.Run(work), _vm.ActiveTab?.Path);
+        _kozmos = new KozmosWindow(kvm, _app.Palette, node =>
+        {
+            if (node.Path is not null)
+            {
+                _vm.OpenNote(node.Path);
+            }
+            else
+            {
+                _vm.OpenLink(new LinkRef(LinkSyntax.Wiki, false, node.Label, null, null, default, 0), null);
+            }
+
+            Activate();
+        });
+        _kozmos.Closed += (_, _) => _kozmos = null;
+        _kozmos.Show();
+    }
+
     private void OnPrevDay(object sender, RoutedEventArgs e) => _vm.OpenAdjacentDaily(-1);
 
     private void OnNextDay(object sender, RoutedEventArgs e) => _vm.OpenAdjacentDaily(1);
@@ -854,6 +889,7 @@ public partial class MainWindow : Window
         // ÖNCE düzenleyiciyi sekmeden ayır: aksi halde aşağıdaki boş belge ataması TextChanged ile
         // açık sekmeye "metin boşaldı" olarak gider ve kaydedilirdi (not içeriği silinirdi).
         _closed = true;
+        _kozmos?.Close();
         Editor.TextChanged -= OnEditorTextChanged;
         if (_shownTab is not null)
         {

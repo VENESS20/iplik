@@ -1,13 +1,14 @@
 # Antigravity'ye (veya Codex'e) verilecek
 
-Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1.–5. taşları** yazdı:
+Durum: Claude şartnameyi (`docs/SPEC.md`), planı (`docs/PLAN.md`) ve **1.–6. taşları** yazdı:
 - 1. taş: ayrıştırıcı, dizin, arama
 - 2. taş: güvenli yazma, yeniden adlandırma, çöp, işlem günlüğü, artımlı güncelleme, önbellek, ayarlar
 - 3. taş: Claude için MCP sunucusu
 - 4. taş: WPF ana pencere (düzenleyici, sekmeler, ağaç, arama, kenar panelleri, otomatik kayıt)
 - 5. taş: yeniden adlandırma/çöp/geçmiş, bugünün notu, şablonlar, hızlı yakalama, ayarlar, koyu tema
+- 6. taş: Kozmos bağlantı haritası
 
-Hepsi derlendi ve test edildi: 287/287. API `docs/CONTRACT.md` içinde. Sıradaki iş **6. taş: Kozmos** (bağlantı haritası).
+Hepsi derlendi ve test edildi: 298/298. API `docs/CONTRACT.md` içinde. Sıradaki iş **7. taş: ölçüm ve v1 bitişi** (bellek hedefi dahil).
 
 Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Önce `kur.bat`'ı çalıştır (SDK kontrolü + derleme + test). Sonra aşağıdaki iki mesajdan birini kullan.
 
@@ -16,7 +17,7 @@ Klasörü `Desktop\Dev\iplik` olarak klonla (`gh repo clone VENESS20/iplik`). Ö
 ```
 Bu projede docs/SPEC.md ve docs/PLAN.md dosyalarını baştan sona oku. Önkoşulu kontrol et (`dotnet --list-sdks`, .NET 8 yoksa dur ve söyle). Çalıştığın klasör projenin kökü, dışına dokunma.
 
-PLAN.md'deki kilometre taşlarını sırayla uygula. 1.–5. taşlar bitti. Önce docs/CONTRACT.md'yi ve PLAN.md'deki taş kayıtlarını oku. Mevcut Core/Mcp/App kodunu ve testlerini bozma. Şimdilik yalnız 6. taşı (Kozmos) bitir.
+PLAN.md'deki kilometre taşlarını sırayla uygula. 1.–6. taşlar bitti. Önce docs/CONTRACT.md'yi ve PLAN.md'deki taş kayıtlarını oku. Mevcut Core/Mcp/App kodunu ve testlerini bozma. Şimdilik yalnız 7. taşı bitir.
 - Not mantığını arayüzde yeniden yazma. Dizin için VaultIndex/VaultSnapshot (+ IndexCache, Apply) kullan, arama için VaultSearch/QuickSwitcher kullan.
 - Kasaya yazan her şey VaultWriter (kaynak: JournalSources.User) üzerinden geçmeli. Ayarlar için IplikSettings kullan.
 - Yeni bir çekirdek ihtiyacı çıkarsa Core'a ekle, test yaz ve CONTRACT.md'yi güncelle.

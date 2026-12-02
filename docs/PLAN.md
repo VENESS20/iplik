@@ -190,9 +190,38 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 - Yöntem notu: testler kodla birlikte yazıldı; önce kırmızı olarak çalıştırılmadı.
 
 ## 6. Kozmos
-- [ ] Core `GraphModel` + `ForceLayout` (Barnes–Hut veya ızgara yaklaşımı; 2.000 düğüm ≤ 1 sn hedefi; deterministik test).
-- [ ] WPF `DrawingVisual` çizimi, kaydır/yakınlaştır/sürükle, üzerine gelme, tıkla aç; yerel/tüm kasa; filtreler.
-- [ ] Ölçüm + testler; build/test/commit.
+- [x] Core `GraphModel` + `ForceLayout` (Barnes–Hut veya ızgara yaklaşımı; 2.000 düğüm ≤ 1 sn hedefi; deterministik test).
+- [x] WPF `DrawingVisual` çizimi, kaydır/yakınlaştır/sürükle, üzerine gelme, tıkla aç; yerel/tüm kasa; filtreler.
+- [x] Ölçüm + testler; build/test/commit.
+
+**6. taş kaydı (Claude, 2 Aralık 2026):**
+- `Iplik.Core.Graph.GraphModel`:
+  - yerel (1–3 adım) ve tüm kasa görünümü
+  - süzgeçler: hayaletler, yalnız bağlantılı, etiket, klasör
+  - 2.000 düğüm sınırı: en çok bağlantılı düğümler tutulur ve kesildiği bildirilir
+  - kendine bağlantılar çizilmez; kenar ağırlığı iki yönün toplamı
+- `ForceLayout` belirlenimci bir Fruchterman–Reingold uygulaması:
+  - başlangıç konumları ayçiçeği sarmalı, rastgelelik yok
+  - itme ızgarayla yalnız komşu hücrelerde hesaplanıyor
+  - itme hesabı paralel ama her düğüm yalnız kendi kuvvetini sabit sırayla topladığı için sonuç değişmiyor; testte iki çalıştırma bit bit aynı
+- **Ölçüm** (2.000 düğüm, ~10.800 kenar, yapay yoğun grafik):
+  - ısınmış hâlde 0,24–0,67 sn
+  - süreçteki ilk çağrı 0,8–1,6 sn (JIT ve iş parçacığı havuzu ısınması)
+  - 1.000+ düğümde adım sayısı 250'den 160'a indi; yoğunluk ölçüsü neredeyse aynı (düğüm başına 25 / 27 komşu)
+  - SPEC'teki "≤ 1 sn" hedefi ısınmış hâlde sağlanıyor, ilk açılışta sağlanmıyor
+- Uygulama: `KozmosWindow` (Ctrl+G veya "Kozmos" düğmesi):
+  - `GraphCanvas` tek görselde (`OnRender`) çiziyor: bütün kenarlar tek `StreamGeometry`, düğümler daire
+  - animasyon yok; yalnız etkileşimde yeniden çiziliyor
+  - tekerlek yakınlaştırır, boş alanı sürüklemek kaydırır, düğümü sürüklemek taşır, tıklamak notu açar (hayaletse oluşturur)
+  - üzerine gelince komşu kenarlar vurgulanır ve ipucu çıkar (ad, yol, geri bağlantı sayısı)
+  - pencere kapanınca grafik ve yerleşim bırakılır
+- Testler: **298/298** (Core+MCP 239, uygulama 59). Grafik testlerindeki düğüm ve komşu sayıları örnek kasada elle sayıldı.
+- İlk koşuda 2 uygulama testi kırmızıydı, ikisi de test beklentisi hatasıydı:
+  - yerel görünümde komşular arası kenarları saymamıştım (11 değil 16)
+  - "yalnız bağlantılı" süzgecinin görünüm içi bağlantılara baktığını hesaba katmamıştım
+  Kod değişmedi; testlere açıklama eklendi.
+- Elle doğrulama (koyu tema, geçici kasa): yerel ve tüm kasa görünümü doğru sayılarla çiziliyor. Koyu temada okunmayan düğme ve kutu yazıları düzeltildi.
+- Yöntem notu: testler kodla birlikte yazıldı; önce kırmızı olarak çalıştırılmadı.
 
 ## 7. Ölçüm ve v1 bitişi
 - [ ] 5.000 notluk üretilmiş kasa betiği (proje içine, `work/` altına üretir); SPEC'teki tüm ölçümler README'ye.
