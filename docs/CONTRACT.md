@@ -379,3 +379,24 @@ GraphLayout l = ForceLayout.Compute(g, new LayoutOptions(Iterations: 250, Size: 
 - Simge: `Iplik.App/iplik.ico`, `araclar/ikon-uret.ps1` ile üretilir. `Dev\ikonlar\iplik.ico` varsa derlemede o kullanılır.
 - Bütün `.ps1` betikleri UTF-8 **BOM'lu** kaydedilmelidir. Windows PowerShell 5.1 BOM'suz dosyaları ANSI okur ve Türkçe karakterleri bozar.
 - SPEC bitiş ölçütlerinin satır satır durumu: `docs/PLAN.md` → "SPEC bitiş ölçütleri denetimi".
+
+# 8. taş: canlı önizleme ve arayüz (v1.1)
+
+- `Conceal.Line(line, inCode, inFrontmatter) → IReadOnlyList<Concealment>`: sıralı, çakışmasız gizleme aralıkları döner. Türler:
+  - `Hide`: işaret gizlenir.
+  - `Bullet`: liste işareti `•` olur.
+  - `TaskOpen` / `TaskDone`: görev kutusu.
+  - `Rule`: `---` çizgi olur.
+
+  `Conceal.Render` görünen metni üretir (testler için).
+- `LivePreviewGenerator(cache, isRawLine, toggleTask, palette)`: `TextView.ElementGenerators`'a eklenir. `Enabled = false` iken hiçbir şey gizlemez.
+- `LineContextCache.Get(TextDocument)`: belge sürümü değişmedikçe aynı `LineContext`'i döner.
+- `EditorText.CountWords(string)`: boşlukla ayrılan sözcük sayısı.
+- `IplikSettings.LivePreview` (varsayılan `true`): Ayarlar → Genel → "Canlı önizleme (Obsidian gibi)".
+- Tema kaynakları:
+  - `EtiketZemin`: vurgu rengi, %14 saydam.
+  - `Ikonlar`: yazı tipi.
+  - Biçemler: `SeritButon`, `KucukIkon`, `IkonSekme`, `NotSekmesi`, `GorevKutusu`.
+  - Örtük `ScrollBar` biçemi.
+  - `Palette.Apply`, `SystemColors.Highlight*` anahtarlarını da vurgu rengine çevirir.
+- `TitleBar.Apply(window, dark)`: DWM özniteliği 20. Bütün pencereler `Loaded` olayında temaya göre ayarlanır.

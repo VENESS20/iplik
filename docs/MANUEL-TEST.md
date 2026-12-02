@@ -86,3 +86,15 @@ $env:IPLIK_DATA_DIRECTORY = "$env:TEMP\iplik-deneme"; dotnet run -c Release --pr
 | 8.1 | `araclar\olcum.ps1` | README'deki tablo yeniden üretilir | ✅ |
 | 8.2 | Pencere kapalıyken bir oyunu 10 dakika oyna, Görev Yöneticisi'nde İplik'e bak | İşlemci ≈ %0, bellek (çalışma kümesi) < 60 MB | — |
 | 8.3 | Oyun açıkken kasada dışarıdan bir notu değiştir | Dizin yenilemesi oyun kapanana kadar ertelenir; sonra değişiklik görünür | — |
+
+## 9. Canlı önizleme ve arayüz (v1.1)
+
+| # | Adım | Beklenen | Claude |
+|---|---|---|---|
+| 9.1 | `**kalın**`, `*italik*`, `~~çizili~~`, `` `kod` ``, `[[Not\|takma]]`, `[site](https://…)` içeren bir satır yaz, başka satıra geç | İşaretler kaybolur, biçim kalır; bağlantılarda yalnız görünen metin kalır | ✅ |
+| 9.2 | İmleci o satıra geri getir | Bütün işaretler yeniden görünür ve düzenlenebilir | ✅ |
+| 9.3 | `- [ ] görev` satırında, imleç başka satırdayken kutuya tıkla | Kutu işaretlenir; dosyada `[x]` olur; metin soluk ve üstü çizili | — |
+| 9.4 | Ok tuşlarıyla gizli işaretlerin olduğu bir satırın üstünden geç | İmleç gizli işaretin içinde takılmaz; satıra girince işaretler açılır | — |
+| 9.5 | Ayarlar → Genel → "Canlı önizleme"yi kapat | Bütün işaretler her satırda görünür | — |
+| 9.6 | Açık ve koyu temayı değiştir | Şerit, sekmeler, etiket hapları, durum çubuğu ve Windows başlık çubuğu temayı izler | ✅ |
+| 9.7 | Şeritteki her simgenin üstünde bekle, tıkla | İpucu çıkar; komut çalışır (yeni not, hızlı geçiş, arama, Kozmos, bugün, şablon, geçmiş, ayarlar) | — |

@@ -20,19 +20,21 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
     private readonly Brush LinkBrush;
     private readonly Brush GhostBrush;
     private readonly Brush TagBrush;
+    private readonly Brush TagBack;
     private readonly Brush CodeBrush;
     private readonly Brush CodeBack;
     private readonly Brush DimBrush;
-    private ITextSourceVersion? _version;
-    private LineContext? _context;
+    private readonly LineContextCache _cache;
 
-    public MarkdownColorizer(Func<string, bool> isLink, Iplik.App.Services.Palette palette)
+    public MarkdownColorizer(Func<string, bool> isLink, Iplik.App.Services.Palette palette, LineContextCache cache)
     {
         _isLink = isLink;
+        _cache = cache;
         HeadingBrush = Freeze(new SolidColorBrush(palette.Heading));
         LinkBrush = Freeze(new SolidColorBrush(palette.Link));
         GhostBrush = Freeze(new SolidColorBrush(palette.Ghost));
         TagBrush = Freeze(new SolidColorBrush(palette.Tag));
+        TagBack = Freeze(new SolidColorBrush(Color.FromArgb(0x22, palette.Tag.R, palette.Tag.G, palette.Tag.B)));
         CodeBrush = Freeze(new SolidColorBrush(palette.Code));
         CodeBack = Freeze(new SolidColorBrush(palette.CodeBack));
         DimBrush = Freeze(new SolidColorBrush(palette.Dim));
@@ -41,26 +43,15 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
     protected override void ColorizeLine(DocumentLine line)
     {
         var doc = CurrentContext.Document;
-        if (_context is null || _version is null || doc.Version is null || !ReferenceEquals(_version, doc.Version))
-        {
-            var lines = new string[doc.LineCount];
-            for (int i = 1; i <= doc.LineCount; i++)
-            {
-                lines[i - 1] = doc.GetText(doc.GetLineByNumber(i));
-            }
-
-            _context = LineContext.Compute(lines);
-            _version = doc.Version;
-        }
-
+        var context = _cache.Get(doc);
         int index = line.LineNumber - 1;
-        if (line.Length == 0 || index >= _context.Code.Length)
+        if (line.Length == 0 || index >= context.Code.Length)
         {
             return;
         }
 
         string text = doc.GetText(line);
-        foreach (var token in EditorText.Classify(text, _context.Code[index], _context.Frontmatter[index], _isLink))
+        foreach (var token in EditorText.Classify(text, context.Code[index], context.Frontmatter[index], _isLink))
         {
             int start = line.Offset + token.Start;
             int end = Math.Min(line.EndOffset, start + token.Length);
@@ -80,8 +71,8 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
         {
             case TokenKind.Heading:
                 p.SetForegroundBrush(HeadingBrush);
-                p.SetTypeface(new Typeface(p.Typeface.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal));
-                p.SetFontRenderingEmSize(p.FontRenderingEmSize * token.Level switch { 1 => 1.45, 2 => 1.25, 3 => 1.12, _ => 1.0 });
+                p.SetTypeface(new Typeface(p.Typeface.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal));
+                p.SetFontRenderingEmSize(p.FontRenderingEmSize * token.Level switch { 1 => 1.75, 2 => 1.45, 3 => 1.25, 4 => 1.12, _ => 1.0 });
                 break;
             case TokenKind.WikiLink:
             case TokenKind.MarkdownLink:
@@ -91,7 +82,9 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
                 p.SetForegroundBrush(GhostBrush);
                 break;
             case TokenKind.Tag:
+                // Obsidian'daki gibi hafif renkli "hap" zemini.
                 p.SetForegroundBrush(TagBrush);
+                p.SetBackgroundBrush(TagBack);
                 break;
             case TokenKind.InlineCode:
             case TokenKind.CodeBlock:
@@ -107,6 +100,20 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
                 break;
             case TokenKind.TaskBox:
                 p.SetForegroundBrush(HeadingBrush);
+                break;
+            case TokenKind.Italic:
+                p.SetTypeface(new Typeface(p.Typeface.FontFamily, FontStyles.Italic, p.Typeface.Weight, FontStretches.Normal));
+                break;
+            case TokenKind.Strike:
+                p.SetTextDecorations(TextDecorations.Strikethrough);
+                break;
+            case TokenKind.Quote:
+                p.SetForegroundBrush(DimBrush);
+                p.SetTypeface(new Typeface(p.Typeface.FontFamily, FontStyles.Italic, p.Typeface.Weight, FontStretches.Normal));
+                break;
+            case TokenKind.TaskDoneText:
+                p.SetForegroundBrush(DimBrush);
+                p.SetTextDecorations(TextDecorations.Strikethrough);
                 break;
         }
     }

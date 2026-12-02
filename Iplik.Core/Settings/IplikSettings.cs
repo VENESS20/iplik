@@ -160,6 +160,11 @@ public sealed class IplikSettings
     /// </summary>
     public bool SoftwareRendering { get; set; }
 
+    /// <summary>
+    /// Canlı önizleme (Obsidian gibi): Markdown işaretleri (##, **, [[ ]]…) yalnız imlecin olduğu satırda görünür.
+    /// </summary>
+    public bool LivePreview { get; set; } = true;
+
     public ClaudeSettings Claude { get; set; } = new();
 
     /// <summary>Ayarları yükler. Uyarı varsa (bozuk dosya, düzeltilen değer) <paramref name="warning"/> doludur.</summary>

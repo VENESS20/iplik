@@ -50,6 +50,9 @@
                             <TextBox Text="{Binding FontSize}" Width="60" Margin="6,0,0,0" />
                         </StackPanel>
 
+                        <CheckBox Content="Canlı önizleme (Obsidian gibi)" IsChecked="{Binding LivePreview}" />
+                        <TextBlock Style="{StaticResource Aciklama}" Text="Açıkken ##, **, [[ ]] gibi işaretler yalnız imlecin olduğu satırda görünür; diğer satırlar biçimlenmiş hâliyle gösterilir. Kapalıyken bütün işaretler her zaman görünür." />
+
                         <TextBlock Style="{StaticResource Etiket}" Text="Satır genişliği sınırı (0 = sınırsız)" />
                         <TextBox Text="{Binding MaxLineWidth}" Width="100" HorizontalAlignment="Left" />
 

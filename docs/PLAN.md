@@ -275,3 +275,26 @@ IplikSettings IplikSettings.Load(string path);   // bozuksa güvenli varsayılan
 | Hafiflik: sürekli zamanlayıcı, saydam pencere, gölge, animasyon yok | ✅ | Kod taraması: yalnız tek seferlik geciktirici ve 300 ms toplama zamanlayıcısı |
 | Tam ekran oyunda pencere üste çıkmaz, dizin yenileme ertelenir | ⚠️ kodda var, gerçek oyunla denenmedi | `Fullscreen.IsActive`, `VaultSession.IsBusy` |
 | Ağ/telemetri yok | ✅ | Kod taraması: ağ API'si yok; MCP yalnız stdio |
+
+## 8. Canlı önizleme ve Obsidian benzeri arayüz (v1.1)
+- [x] Obsidian'daki gibi canlı önizleme: Markdown işaretleri yalnız imlecin ve seçimin olduğu satırlarda görünür.
+- [x] Obsidian benzeri arayüz: sol simge şeridi, sekmeler, renkler, durum çubuğu.
+- [x] Ayar: canlı önizleme aç/kapa. Build/test/commit; push kullanıcı onayıyla.
+
+**8. taş kaydı (Claude, 2 Aralık 2026):**
+- `Editing/Conceal.cs`: satır başına gizleme kuralı, saf işlev. Başlık, alıntı, liste/görev, wiki ve Markdown bağlantıları, satır içi kod, kalın, italik ve üstü çizili işaretlerini bulur. Kod bloklarında yalnız çit (```` ``` ````) gizlenir, dil adı kalır. Ön bilgiye dokunulmaz. 26 test.
+- `Editing/LivePreview.cs`: AvalonEdit öğe üreteci. Gizlenen işaret yer kaplamaz; imleç gizli işaretin içine giremez. Liste işareti `•`, görev kutusu tıklanabilir `CheckBox`, `---` çizgi olur. İmleç satır değiştirince yalnız etkilenen satırlar yeniden çizilir.
+- `LineContextCache`: kod bloğu ve ön bilgi hesabı, belge sürümü başına bir kez yapılır. Renklendirici ve önizleme bunu paylaşır.
+- Renklendirmeye italik, üstü çizili, alıntı ve biten görev eklendi. Dış adresli Markdown bağlantıları da bağlantı renginde gösteriliyor. Başlıklar büyüdü (H1 1,75×). Etiketler hap zeminli.
+- Arayüz:
+  - Üst düğme çubuğu kaldırıldı; yerine sol simge şeridi geldi (Segoe Fluent Icons, yoksa MDL2).
+  - Not sekmeleri üstü yuvarlak; etkin sekme düzenleyiciyle aynı zeminde.
+  - Notun üstünde yol, oku/düzenle simgesi ve günlük not okları var.
+  - Altta durum çubuğu: durum mesajı, geri bağlantı, kelime ve karakter sayısı.
+  - Palet Obsidian'a yakın: koyu `#1E1E1E`/`#262626`, açık `#FFFFFF`/`#F6F6F6`, vurgu moru.
+  - Ağaç ve metin seçimleri vurgu renginde. Kaydırma çubukları ince.
+  - Windows başlık çubuğu temayı izliyor (DWM koyu kip).
+- Bulunan sorunlar:
+  - Ekran yakalama betiği DPI'yı bilmediği için 125% ölçekte pencerenin sağı ve altı kesiliyordu. Yakalama betiğinde süreç DPI farkındalığı açıldı (yalnız deneme aracı).
+  - Düzenleyicinin klavye odak çerçevesi (noktalı çizgi) kaldırıldı.
+- Testler: **330/330** (Core+MCP 239, uygulama 91).

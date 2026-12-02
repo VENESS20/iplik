@@ -24,6 +24,10 @@ public partial class MainWindow : Window
     private readonly App _app;
     private readonly Dictionary<NoteTabViewModel, TextDocument> _documents = new();
     private MarkdownColorizer _colorizer;
+    private readonly LineContextCache _lineCache = new();
+    private readonly LivePreviewGenerator _livePreview;
+    private HashSet<int> _rawLines = new();
+    private readonly System.Windows.Threading.DispatcherTimer _statsTimer;
     private CompletionWindow? _completion;
     private bool _completionIsTag;
     private bool _syncing;
@@ -43,11 +47,22 @@ public partial class MainWindow : Window
         Editor.Options.EnableHyperlinks = false;
         Editor.Options.EnableEmailHyperlinks = false;
         Editor.Options.HighlightCurrentLine = false;
+        Editor.TextArea.FocusVisualStyle = null;
         Editor.Options.ConvertTabsToSpaces = false;
         _colorizer = CreateColorizer();
         Editor.TextArea.TextView.LineTransformers.Add(_colorizer);
+        _livePreview = new LivePreviewGenerator(_lineCache, n => _rawLines.Contains(n), ToggleTaskAt, () => _app.Palette);
+        Editor.TextArea.TextView.ElementGenerators.Add(_livePreview);
+        Editor.TextArea.Caret.PositionChanged += (_, _) => UpdateRawLines();
+        Editor.TextArea.SelectionChanged += (_, _) => UpdateRawLines();
         ApplyEditorSettings();
         Editor.TextChanged += OnEditorTextChanged;
+        _statsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _statsTimer.Tick += (_, _) =>
+        {
+            _statsTimer.Stop();
+            UpdateStats();
+        };
         Editor.TextArea.TextEntered += OnTextEntered;
         Editor.TextArea.PreviewMouseLeftButtonDown += OnEditorMouseDown;
 
@@ -93,9 +108,11 @@ public partial class MainWindow : Window
         _syncing = true;
         Editor.Document = doc;
         _syncing = false;
+        _rawLines = new HashSet<int> { Editor.TextArea.Caret.Line };
         UpdateMode(tab);
         Title = tab.Title + " – İplik";
         Editor.TextArea.TextView.Redraw();
+        UpdateStats();
     }
 
     private void UpdateMode(NoteTabViewModel tab)
@@ -105,12 +122,16 @@ public partial class MainWindow : Window
             Reader.Document = ReadViewRenderer.Render(tab.Text, _vm.Settings.FontSize, OpenReadLink, line => tab.ToggleTaskLine(line), _app.Palette);
             Reader.Visibility = Visibility.Visible;
             Editor.Visibility = Visibility.Collapsed;
+            ModeButton.Content = "\uE70F";
+            ModeButton.ToolTip = "Düzenlemeye dön (Ctrl+E)";
         }
         else
         {
             Reader.Visibility = Visibility.Collapsed;
             Reader.Document = null;
             Editor.Visibility = Visibility.Visible;
+            ModeButton.Content = "\uE890";
+            ModeButton.ToolTip = "Okuma görünümü (Ctrl+E)";
             Editor.Focus();
         }
     }
@@ -132,6 +153,8 @@ public partial class MainWindow : Window
         _shownTab.Text = Editor.Document.Text;
         _syncing = false;
         UpdateCompletion();
+        _statsTimer.Stop();
+        _statsTimer.Start();
     }
 
     private void OnTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -712,10 +735,78 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Durum çubuğundaki kelime ve karakter sayısı.</summary>
+    private void UpdateStats()
+    {
+        string text = _shownTab?.Text ?? string.Empty;
+        WordsRun.Text = $"{EditorText.CountWords(text):N0} kelime      {text.Length:N0} karakter";
+    }
+
+    // ------------------------------------------------------------------ canlı önizleme
+
+    /// <summary>
+    /// İmlecin ve seçimin olduğu satırlar ham (işaretleriyle) gösterilir; satır değişince yalnız etkilenen satırlar
+    /// yeniden çizilir.
+    /// </summary>
+    private void UpdateRawLines()
+    {
+        var doc = Editor.Document;
+        if (doc is null)
+        {
+            return;
+        }
+
+        var next = new HashSet<int> { Editor.TextArea.Caret.Line };
+        var selection = Editor.TextArea.Selection;
+        if (!selection.IsEmpty)
+        {
+            for (int n = selection.StartPosition.Line; n <= selection.EndPosition.Line && n <= doc.LineCount; n++)
+            {
+                if (n >= 1)
+                {
+                    next.Add(n);
+                }
+            }
+        }
+
+        if (next.SetEquals(_rawLines))
+        {
+            return;
+        }
+
+        var changed = new HashSet<int>(next);
+        changed.SymmetricExceptWith(_rawLines);
+        _rawLines = next;
+        foreach (int n in changed)
+        {
+            if (n >= 1 && n <= doc.LineCount)
+            {
+                Editor.TextArea.TextView.Redraw(doc.GetLineByNumber(n));
+            }
+        }
+    }
+
+    /// <summary>Önizlemedeki görev kutusuna tıklandı: satırdaki "[ ]" ↔ "[x]".</summary>
+    private void ToggleTaskAt(int lineIndex)
+    {
+        var doc = Editor.Document;
+        if (lineIndex < 0 || lineIndex >= doc.LineCount)
+        {
+            return;
+        }
+
+        var line = doc.GetLineByNumber(lineIndex + 1);
+        string? toggled = EditorText.ToggleTask(doc.GetText(line));
+        if (toggled is not null)
+        {
+            doc.Replace(line.Offset, line.Length, toggled);
+        }
+    }
+
     // ------------------------------------------------------------------ ayarlar ve tema
 
     private MarkdownColorizer CreateColorizer()
-        => new(target => _vm.Snapshot.Resolve(target, _vm.ActiveTab?.Path) is not null, _app.Palette);
+        => new(target => _vm.Snapshot.Resolve(target, _vm.ActiveTab?.Path) is not null, _app.Palette, _lineCache);
 
     /// <summary>Yazı tipi, satır genişliği ve tema renklerini (ayarlar değişince) uygular.</summary>
     public void ApplyEditorSettings()
@@ -726,6 +817,15 @@ public partial class MainWindow : Window
         Editor.TextArea.TextView.LineTransformers.Remove(_colorizer);
         _colorizer = CreateColorizer();
         Editor.TextArea.TextView.LineTransformers.Add(_colorizer);
+        _livePreview.Enabled = _vm.Settings.LivePreview;
+        var accent = _app.Palette.Vurgu;
+        var selection = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x55, accent.R, accent.G, accent.B));
+        selection.Freeze();
+        Editor.TextArea.SelectionBrush = selection;
+        Editor.TextArea.SelectionBorder = null;
+        Editor.TextArea.SelectionForeground = null;
+        Editor.TextArea.SelectionCornerRadius = 2;
+        Editor.TextArea.Caret.CaretBrush = new System.Windows.Media.SolidColorBrush(_app.Palette.Yazi);
         Editor.TextArea.TextView.Redraw();
         if (_shownTab is { ReadMode: true })
         {

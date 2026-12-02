@@ -32,6 +32,22 @@ public class EditorHelperTests
     }
 
     [Fact]
+    public void External_markdown_links_are_colored_but_not_inside_code()
+    {
+        Assert.Equal(new[] { (TokenKind.MarkdownLink, "[site](https://example.com)") }, Tokens("bak: [site](https://example.com)"));
+        Assert.DoesNotContain(Tokens("`[site](https://x.y)`"), t => t.Kind == TokenKind.MarkdownLink);
+    }
+
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("   ", 0)]
+    [InlineData("bir", 1)]
+    [InlineData("  iki  kelime\n\tüç ", 3)]
+    [InlineData("**kalın** ve [[bağ]]", 3)]
+    public void Words_are_counted_by_whitespace(string text, int expected)
+        => Assert.Equal(expected, EditorText.CountWords(text));
+
+    [Fact]
     public void Line_context_finds_fences_and_frontmatter()
     {
         var ctx = LineContext.Compute(new[] { "---", "a: b", "---", "metin", "```", "kod", "```", "son", "~~~~", "açık" });

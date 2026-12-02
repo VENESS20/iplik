@@ -32,6 +32,10 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Her pencerenin Windows başlık çubuğu temayı izlesin (koyu temada koyu başlık).
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => TitleBar.Apply((Window)sender, Palette.IsDark)));
         _single = SingleInstance.TryAcquire("Iplik");
         if (_single is null)
         {
@@ -277,6 +281,10 @@ public partial class App : Application
     {
         Palette = Palette.For(_settings.Theme);
         Palette.Apply(Resources);
+        foreach (Window w in Windows)
+        {
+            TitleBar.Apply(w, Palette.IsDark);
+        }
     }
 
     /// <summary>Kasa klasörü seçtirir; iptal edilirse null.</summary>

@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <!-- WFAC010: WinForms çözümleyicisi DPI'yi manifest yerine ApplicationHighDpiMode ile ister; uygulama WPF'dir ve
          Per-Monitor-V2 manifest'te tanımlıdır (WinForms yalnız tepsi simgesi için). -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>

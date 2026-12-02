@@ -34,27 +34,34 @@
 
     <Grid>
         <DockPanel>
-            <!-- Üst çubuk -->
-            <Border DockPanel.Dock="Top" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Cizgi}" BorderThickness="0,0,0,1" Padding="6,4">
+            <!-- Durum çubuğu (Obsidian'daki gibi sağ altta sayılar) -->
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Cizgi}" BorderThickness="0,1,0,0" Padding="10,3">
                 <DockPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource DuzButon}" Click="OnNewNote" ToolTip="Yeni not (Ctrl+N)" Content="＋ Yeni not" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnQuickSwitch" ToolTip="Not aç (Ctrl+O)" Content="Hızlı geç" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnSearch" ToolTip="Tam metin arama (Ctrl+Shift+F)" Content="Ara" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnToggleRead" ToolTip="Düzenle / oku (Ctrl+E)" Content="Oku / düzenle"
-                                IsEnabled="{Binding HasActiveTab}" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnToday" ToolTip="Bugünün notu (Ctrl+T)" Content="Bugün" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnPrevDay" ToolTip="Önceki günlük not" Content="◀"
-                                Visibility="{Binding IsActiveDaily, Converter={StaticResource BoolVis}}" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnNextDay" ToolTip="Sonraki günlük not" Content="▶"
-                                Visibility="{Binding IsActiveDaily, Converter={StaticResource BoolVis}}" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnTemplate" ToolTip="Şablondan yeni not" Content="Şablon…" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnKozmos" ToolTip="Kozmos: bağlantı haritası (Ctrl+G)" Content="Kozmos" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnHistory" ToolTip="Çöp, işlem geçmişi ve Claude'un değişiklikleri (geri al: Ctrl+Alt+Z)" Content="Çöp ve geçmiş" />
-                        <Button Style="{StaticResource DuzButon}" Click="OnSettings" ToolTip="Ayarlar" Content="Ayarlar" />
+                    <TextBlock DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Soluk}" VerticalAlignment="Center"
+                               Visibility="{Binding HasActiveTab, Converter={StaticResource BoolVis}}">
+                        <Run Text="{Binding Backlinks.Count, Mode=OneWay}" /><Run Text=" geri bağlantı      " /><Run x:Name="WordsRun" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" Foreground="{DynamicResource Soluk}" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="0,0,16,0" />
+                </DockPanel>
+            </Border>
+
+            <!-- Sol şerit: simgeli komutlar -->
+            <Border DockPanel.Dock="Left" Width="46" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Cizgi}" BorderThickness="0,0,1,0">
+                <DockPanel Margin="0,8">
+                    <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
+                        <Button Style="{StaticResource SeritButon}" Click="OnHistory" Content="&#xE81C;"
+                                ToolTip="Çöp, işlem geçmişi ve Claude'un değişiklikleri (geri al: Ctrl+Alt+Z)" />
+                        <Button Style="{StaticResource SeritButon}" Click="OnSettings" Content="&#xE713;" ToolTip="Ayarlar" />
                     </StackPanel>
-                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0"
-                               Foreground="{DynamicResource Soluk}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel HorizontalAlignment="Center">
+                        <Button Style="{StaticResource SeritButon}" Click="OnNewNote" Content="&#xE70B;" ToolTip="Yeni not (Ctrl+N)" />
+                        <Button Style="{StaticResource SeritButon}" Click="OnQuickSwitch" Content="&#xE8E5;" ToolTip="Hızlı geç: not aç (Ctrl+O)" />
+                        <Button Style="{StaticResource SeritButon}" Click="OnSearch" Content="&#xE721;" ToolTip="Tam metin arama (Ctrl+Shift+F)" />
+                        <Button Style="{StaticResource SeritButon}" Click="OnKozmos" Content="&#xE968;" ToolTip="Kozmos: bağlantı haritası (Ctrl+G)" />
+                        <Button Style="{StaticResource SeritButon}" Click="OnToday" Content="&#xE787;" ToolTip="Bugünün notu (Ctrl+T)" />
+                        <Button Style="{StaticResource SeritButon}" Click="OnTemplate" Content="&#xE8A5;" ToolTip="Şablondan yeni not" />
+                    </StackPanel>
                 </DockPanel>
             </Border>
 
@@ -77,9 +84,11 @@
                             <RowDefinition Height="Auto" MaxHeight="220" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel Orientation="Horizontal" Margin="4,4,4,0">
-                            <RadioButton x:Name="TreeModeButton" Content="Notlar" Margin="4" Checked="OnTreeMode" IsChecked="True" GroupName="sol" />
-                            <RadioButton x:Name="SearchModeButton" Content="Arama" Margin="4" Checked="OnSearchMode" GroupName="sol" />
+                        <StackPanel Orientation="Horizontal" Margin="6,8,6,6">
+                            <RadioButton x:Name="TreeModeButton" Style="{StaticResource IkonSekme}" Content="&#xE8B7;" ToolTip="Notlar"
+                                         Checked="OnTreeMode" IsChecked="True" GroupName="sol" />
+                            <RadioButton x:Name="SearchModeButton" Style="{StaticResource IkonSekme}" Content="&#xE721;" ToolTip="Arama"
+                                         Checked="OnSearchMode" GroupName="sol" />
                         </StackPanel>
 
                         <TreeView x:Name="Tree" Grid.Row="1" ItemsSource="{Binding TreeRoots}" BorderThickness="0" Background="Transparent"
@@ -100,19 +109,20 @@
                                 <Style TargetType="TreeViewItem">
                                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                                     <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
-                                    <Setter Property="Padding" Value="1" />
+                                    <Setter Property="Padding" Value="2,3" />
                                     <Setter Property="Foreground" Value="{DynamicResource Yazi}" />
                                 </Style>
                             </TreeView.ItemContainerStyle>
                             <TreeView.ItemTemplate>
                                 <HierarchicalDataTemplate DataType="{x:Type vm:TreeNode}" ItemsSource="{Binding Children}">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="glyph" Text="📄" Margin="0,0,5,0" FontSize="11" Foreground="{DynamicResource Soluk}" />
+                                        <TextBlock x:Name="glyph" Text="&#xE8A5;" FontFamily="{StaticResource Ikonlar}" Margin="0,1,6,0" FontSize="12"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource Soluk}" />
                                         <TextBlock Text="{Binding Name}" />
                                     </StackPanel>
                                     <HierarchicalDataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsFolder}" Value="True">
-                                            <Setter TargetName="glyph" Property="Text" Value="📁" />
+                                            <Setter TargetName="glyph" Property="Text" Value="&#xE8B7;" />
                                         </DataTrigger>
                                     </HierarchicalDataTemplate.Triggers>
                                 </HierarchicalDataTemplate>
@@ -161,9 +171,10 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource DuzButon}" Padding="5,1" Margin="1" Click="OnTagClick" Tag="{Binding}">
-                                            <TextBlock FontSize="12">
-                                                <Run Text="#" Foreground="{DynamicResource Iplik}" /><Run Text="{Binding Name, Mode=OneWay}" />
+                                        <Button Style="{StaticResource DuzButon}" Padding="8,2" Margin="2" Click="OnTagClick" Tag="{Binding}"
+                                                Background="{DynamicResource EtiketZemin}">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource Vurgu}">
+                                                <Run Text="#" /><Run Text="{Binding Name, Mode=OneWay}" />
                                                 <Run Text="{Binding NoteCount, Mode=OneWay}" Foreground="{DynamicResource Soluk}" FontSize="10" />
                                             </TextBlock>
                                         </Button>
@@ -174,7 +185,8 @@
                     </Grid>
                 </Border>
 
-                <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource Cizgi}" />
+                <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource Panel}"
+                              BorderBrush="{DynamicResource Cizgi}" BorderThickness="0,0,1,0" />
 
                 <!-- ORTA: sekmeler + düzenleyici -->
                 <Grid Grid.Column="2">
@@ -182,11 +194,12 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <ListBox x:Name="TabStrip" ItemsSource="{Binding Tabs}" SelectedItem="{Binding ActiveTab}" BorderThickness="0,0,0,1"
-                             BorderBrush="{DynamicResource Cizgi}" Background="{DynamicResource Panel}"
+                    <ListBox x:Name="TabStrip" ItemsSource="{Binding Tabs}" SelectedItem="{Binding ActiveTab}" BorderThickness="0"
+                             Background="{DynamicResource Panel}" Padding="6,0,6,0" ItemContainerStyle="{StaticResource NotSekmesi}"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -196,18 +209,35 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:NoteTabViewModel}">
                                 <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
-                                    <TextBlock Text="{Binding Title}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Title}" MinWidth="60" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     <TextBlock Text=" ●" Foreground="{DynamicResource Iplik}" VerticalAlignment="Center"
                                                Visibility="{Binding IsDirty, Converter={StaticResource BoolVis}}" />
-                                    <Button Style="{StaticResource DuzButon}" Padding="4,0" Margin="4,0,0,0" Content="✕" FontSize="10"
+                                    <Button Style="{StaticResource KucukIkon}" Width="20" Height="20" Margin="8,0,0,0" Content="&#xE711;" FontSize="9"
                                             Click="OnCloseTab" Tag="{Binding}" ToolTip="Kapat (Ctrl+W)" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
 
+                    <!-- Görünüm başlığı: klasör yolu, günlük not oklar, oku/düzenle -->
+                    <Border Grid.Row="1" Background="{DynamicResource Zemin}" Padding="10,4"
+                            Visibility="{Binding HasActiveTab, Converter={StaticResource BoolVis}}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Style="{StaticResource KucukIkon}" Click="OnPrevDay" Content="&#xE76B;" ToolTip="Önceki günlük not"
+                                        Visibility="{Binding IsActiveDaily, Converter={StaticResource BoolVis}}" />
+                                <Button Style="{StaticResource KucukIkon}" Click="OnNextDay" Content="&#xE76C;" ToolTip="Sonraki günlük not"
+                                        Visibility="{Binding IsActiveDaily, Converter={StaticResource BoolVis}}" />
+                                <Button x:Name="ModeButton" Style="{StaticResource KucukIkon}" Click="OnToggleRead" Content="&#xE890;"
+                                        ToolTip="Okuma görünümü / düzenleme (Ctrl+E)" />
+                            </StackPanel>
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Soluk}"
+                                       Text="{Binding ActiveTab.Path}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+
                     <!-- Dış değişiklik şeridi -->
-                    <Border Grid.Row="1" Background="{DynamicResource Uyari}" BorderBrush="{DynamicResource UyariCizgi}" BorderThickness="0,0,0,1" Padding="10,6"
+                    <Border Grid.Row="2" Background="{DynamicResource Uyari}" BorderBrush="{DynamicResource UyariCizgi}" BorderThickness="0,0,0,1" Padding="10,6"
                             Visibility="{Binding ActiveTab.HasConflict, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -219,13 +249,13 @@
                         </DockPanel>
                     </Border>
 
-                    <Border Grid.Row="2" Background="#FDECEC" Padding="10,4"
+                    <Border Grid.Row="3" Background="#FDECEC" Padding="10,4"
                             Visibility="{Binding ActiveTab.Error, Converter={x:Static vm:NullToCollapsed.Instance}, FallbackValue=Collapsed}">
                         <TextBlock Text="{Binding ActiveTab.Error}" Foreground="#8A1C1C" />
                     </Border>
 
-                    <Grid Grid.Row="3">
-                        <ae:TextEditor x:Name="Editor" WordWrap="True" ShowLineNumbers="False" Padding="24,16,24,16"
+                    <Grid Grid.Row="4" Background="{DynamicResource Zemin}">
+                        <ae:TextEditor x:Name="Editor" FocusVisualStyle="{x:Null}" WordWrap="True" ShowLineNumbers="False" Padding="32,12,32,24"
                                        HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource Zemin}"
                                        Foreground="{DynamicResource Yazi}" />
                         <FlowDocumentScrollViewer x:Name="Reader" Visibility="Collapsed" Background="{DynamicResource Zemin}"
@@ -238,7 +268,8 @@
                     </Grid>
                 </Grid>
 
-                <GridSplitter Grid.Column="3" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource Cizgi}" />
+                <GridSplitter Grid.Column="3" Width="4" HorizontalAlignment="Stretch" Background="{DynamicResource Panel}"
+                              BorderBrush="{DynamicResource Cizgi}" BorderThickness="1,0,0,0" />
 
                 <!-- SAĞ: geri bağlantılar, anmalar, giden bağlantılar, başlıklar -->
                 <Border Grid.Column="4" Background="{DynamicResource Panel}">
@@ -320,8 +351,8 @@
         <Grid x:Name="QuickOverlay" Background="#55000000"
               Visibility="{Binding QuickSwitcher.IsOpen, Converter={StaticResource BoolVis}}"
               MouseLeftButtonDown="OnOverlayBackgroundClick">
-            <Border Width="560" VerticalAlignment="Top" Margin="0,70,0,0" Background="{DynamicResource Zemin}"
-                    BorderBrush="{DynamicResource Cizgi}" BorderThickness="1" CornerRadius="6" Padding="8"
+            <Border Width="600" VerticalAlignment="Top" Margin="0,80,0,0" Background="{DynamicResource Zemin}"
+                    BorderBrush="{DynamicResource Cizgi}" BorderThickness="1" CornerRadius="10" Padding="10"
                     MouseLeftButtonDown="OnOverlayPanelClick">
                 <StackPanel>
                     <TextBox x:Name="QuickBox" FontSize="15" Padding="6,4"

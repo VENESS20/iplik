@@ -17,6 +17,10 @@ public enum TokenKind
     Frontmatter,
     Bold,
     TaskBox,
+    Italic,
+    Strike,
+    Quote,
+    TaskDoneText,
 }
 
 /// <param name="Level">Başlıklar için 1–6.</param>
@@ -136,6 +140,18 @@ public static partial class EditorText
             tokens.Add(new Token(kind, l.Span.Start, l.Span.Length));
         }
 
+        // Dış adresli Markdown bağlantıları ([metin](https://…)) ayrıştırıcıda not bağlantısı sayılmaz; yine de
+        // bağlantı renginde görünsünler.
+        foreach (Match m in Conceal.MarkdownLink().Matches(line))
+        {
+            var span = new TextSpan(m.Index, m.Length);
+            if (!linkSpans.Any(s => s.Overlaps(span)) && !parsed.ExcludedSpans.Any(s => line[s.Start] == '`' && s.Overlaps(span)))
+            {
+                linkSpans.Add(span);
+                tokens.Add(new Token(TokenKind.MarkdownLink, m.Index, m.Length));
+            }
+        }
+
         foreach (var t in parsed.Tags)
         {
             tokens.Add(new Token(TokenKind.Tag, t.Span.Start, t.Span.Length));
@@ -158,10 +174,37 @@ public static partial class EditorText
             }
         }
 
+        foreach (Match m in Conceal.Strike().Matches(line))
+        {
+            if (!parsed.IsExcluded(new TextSpan(m.Index, m.Length)))
+            {
+                tokens.Add(new Token(TokenKind.Strike, m.Index, m.Length));
+            }
+        }
+
+        foreach (Match m in Conceal.Italic().Matches(line))
+        {
+            if (!parsed.IsExcluded(new TextSpan(m.Index, m.Length)))
+            {
+                tokens.Add(new Token(TokenKind.Italic, m.Index, m.Length));
+            }
+        }
+
+        var quote = Conceal.QuotePrefix().Match(line);
+        if (quote.Success)
+        {
+            tokens.Add(new Token(TokenKind.Quote, 0, line.Length));
+        }
+
         var task = TaskBoxRegex().Match(line);
         if (task.Success)
         {
             tokens.Add(new Token(TokenKind.TaskBox, task.Groups[1].Index, task.Groups[1].Length));
+            if (task.Groups[1].Value != "[ ]")
+            {
+                int after = task.Groups[1].Index + task.Groups[1].Length;
+                tokens.Add(new Token(TokenKind.TaskDoneText, after, line.Length - after));
+            }
         }
 
         tokens.Sort((a, b) => a.Start.CompareTo(b.Start));
@@ -249,6 +292,27 @@ public static partial class EditorText
         var g = m.Groups[1];
         string replacement = g.Value == "[ ]" ? "[x]" : "[ ]";
         return line[..g.Index] + replacement + line[(g.Index + g.Length)..];
+    }
+
+    /// <summary>Boşlukla ayrılmış sözcük sayısı (durum çubuğu için).</summary>
+    public static int CountWords(string text)
+    {
+        int count = 0;
+        bool inWord = false;
+        foreach (char c in text)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                inWord = false;
+            }
+            else if (!inWord)
+            {
+                inWord = true;
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Klasörde boş bir ad bulur: "Adsız.md", "Adsız 2.md", "Adsız 3.md"…</summary>

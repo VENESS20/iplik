@@ -201,13 +201,16 @@ public sealed record Palette(
     Color Zemin, Color Panel, Color Cizgi, Color Yazi, Color Soluk, Color Vurgu, Color VurguAcik, Color Iplik, Color Uyari, Color UyariCizgi,
     Color Heading, Color Link, Color Ghost, Color Tag, Color Code, Color CodeBack, Color Dim)
 {
+    // Obsidian'a yakın: nötr gri zeminler, tek bir mor vurgu rengi (bağlantı, etiket, seçili öğe).
     public static readonly Palette Light = new(
-        Rgb(0xFAFAF7), Rgb(0xF1F0EB), Rgb(0xDDDAD2), Rgb(0x1F2328), Rgb(0x6B6F76), Rgb(0x1F3A5F), Rgb(0xE3E9F2), Rgb(0xC99A1E), Rgb(0xFFF4CE), Rgb(0xE7C766),
-        Rgb(0x1F3A5F), Rgb(0x2563EB), Rgb(0x939AA6), Rgb(0xA16A00), Rgb(0x6B4F8A), Rgb(0xF0EEF4), Rgb(0x8A8F98));
+        Rgb(0xFFFFFF), Rgb(0xF6F6F6), Rgb(0xE3E3E3), Rgb(0x222222), Rgb(0x6E6E6E), Rgb(0x705DCF), Rgb(0xECE9FA), Rgb(0x8A5CF5), Rgb(0xFFF4CE), Rgb(0xE7C766),
+        Rgb(0x1A1A1A), Rgb(0x705DCF), Rgb(0xA9A3C9), Rgb(0x705DCF), Rgb(0xB0476A), Rgb(0xF4F2F7), Rgb(0x8A8A8A));
 
     public static readonly Palette Dark = new(
-        Rgb(0x1B1D21), Rgb(0x23262B), Rgb(0x34383F), Rgb(0xE4E6EA), Rgb(0x9AA0A8), Rgb(0x8FB4E8), Rgb(0x2C3644), Rgb(0xE2B33C), Rgb(0x3A3220), Rgb(0x7A6326),
-        Rgb(0xA9C7F0), Rgb(0x6EA8FF), Rgb(0x6B717B), Rgb(0xE0A93B), Rgb(0xC6A7E8), Rgb(0x2A2D35), Rgb(0x7C828C));
+        Rgb(0x1E1E1E), Rgb(0x262626), Rgb(0x363636), Rgb(0xDCDDDE), Rgb(0x999999), Rgb(0xA88BFA), Rgb(0x2F2B3D), Rgb(0x9D85F7), Rgb(0x3A3220), Rgb(0x7A6326),
+        Rgb(0xEDEDED), Rgb(0xA88BFA), Rgb(0x7D7896), Rgb(0xA88BFA), Rgb(0xE3A08A), Rgb(0x2A2A2A), Rgb(0x8A8A8A));
+
+    public bool IsDark => ReferenceEquals(this, Dark);
 
     /// <summary>"acik", "koyu" veya "sistem" (Windows uygulama teması).</summary>
     public static Palette For(string theme) => theme switch
@@ -244,6 +247,20 @@ public sealed record Palette(
         Set("Uyari", Uyari);
         Set("UyariCizgi", UyariCizgi);
         Set("KodZemin", CodeBack);
+        Set("EtiketZemin", Color.FromArgb(0x24, Vurgu.R, Vurgu.G, Vurgu.B));
+
+        // Ağaç ve metin kutusu seçimleri Windows mavisi yerine temanın vurgu rengini kullansın.
+        SetKey(System.Windows.SystemColors.HighlightBrushKey, Color.FromArgb(0x50, Vurgu.R, Vurgu.G, Vurgu.B));
+        SetKey(System.Windows.SystemColors.InactiveSelectionHighlightBrushKey, Color.FromArgb(0x30, Vurgu.R, Vurgu.G, Vurgu.B));
+        SetKey(System.Windows.SystemColors.HighlightTextBrushKey, Yazi);
+        SetKey(System.Windows.SystemColors.InactiveSelectionHighlightTextBrushKey, Yazi);
+
+        void SetKey(object key, Color c)
+        {
+            var brush = new SolidColorBrush(c);
+            brush.Freeze();
+            resources[key] = brush;
+        }
 
         void Set(string key, Color c)
         {
@@ -254,4 +271,25 @@ public sealed record Palette(
     }
 
     private static Color Rgb(int rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+}
+
+/// <summary>Windows 10 (20H1+) / 11 başlık çubuğunu koyu veya açık yapar. Desteklenmeyen sürümde sessizce hiçbir şey yapmaz.</summary>
+public static class TitleBar
+{
+    private const int DwmwaUseImmersiveDarkMode = 20;
+
+    public static void Apply(System.Windows.Window window, bool dark)
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int value = dark ? 1 : 0;
+        _ = DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref value, sizeof(int));
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 }

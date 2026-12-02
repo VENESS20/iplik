@@ -3,12 +3,14 @@
 Windows için hafif, tamamen yerel ve bağlantılı not uygulaması.
 Notlar seçtiğiniz bir klasörde düz Markdown (`.md`) dosyaları olarak durur ve birbirine `[[bağlantı]]` ile bağlanır. Yanındaki **İplik MCP sunucusu** sayesinde Claude aynı notlarda arama yapabilir, okuyabilir ve izin verirseniz not yazabilir.
 
-> **Durum:** v1.0.0. Planlanan 7 kilometre taşının hepsi tamam ve 298 test geçiyor. Şartnamenin iki hedefi sağlanamadı: pencere açıkken bellek ve önbellekli açılış süresi (ayrıntılar aşağıdaki "Ölçümler" tablosunda). Elle denenmesi gerekenler [docs/MANUEL-TEST.md](docs/MANUEL-TEST.md) içinde.
+> **Durum:** v1.1.0. Planlanan 7 kilometre taşının hepsi tamam; v1.1 ile Obsidian'daki gibi canlı önizleme ve yeni arayüz geldi. 330 test geçiyor. Şartnamenin iki hedefi sağlanamadı: pencere açıkken bellek ve önbellekli açılış süresi (ayrıntılar aşağıdaki "Ölçümler" tablosunda). Elle denenmesi gerekenler [docs/MANUEL-TEST.md](docs/MANUEL-TEST.md) içinde.
 > Ayrıntılar: [Şartname](docs/SPEC.md) · [Plan](docs/PLAN.md) · [Çekirdek ve MCP API](docs/CONTRACT.md)
 
 ## Özellikler (v1)
 
 - **Düz dosya, Obsidian uyumlu:** Notlar sıradan `.md` dosyalarıdır. `[[Not]]`, `[[Not|metin]]`, `[[Not#Başlık]]` bağlantıları, `#etiket`ler ve ön bilgi (frontmatter) desteklenir. Var olan bir Obsidian kasası da açılabilir.
+- **Canlı önizleme (Obsidian gibi):** `##`, `**`, `*`, `~~`, `` ` ``, `[[ ]]`, `[metin](adres)` ve `>` işaretleri yalnız imlecin olduğu satırda görünür; diğer satırlar biçimlenmiş hâliyle durur. Liste işareti `•`, görev kutusu tıklanabilir kutu, `---` çizgi olur. Dosyadaki metin değişmez; Ayarlar → Genel'den kapatılabilir.
+- **Obsidian benzeri arayüz:** Solda simgeli şerit, üstü yuvarlak sekmeler, mor vurgu rengi, hap biçimli etiketler, ince kaydırma çubukları, temaya uyan Windows başlık çubuğu ve altta durum çubuğu (geri bağlantı, kelime ve karakter sayısı).
 - **Geri bağlantılar:** Bir nota kimlerin bağlandığı ve adının bağlantısız geçtiği yerler görünür. Bağlantısız anma tek tıkla bağlantıya çevrilir.
 - **Hızlı yakalama:** `Ctrl+Alt+I` ile uygulama kapalıyken bile küçük bir kutu açılır, yazdığınız bugünün notuna eklenir.
 - **Bugünün notu, şablonlar, hızlı geçiş (`Ctrl+O`), Türkçe duyarsız tam metin arama (`Ctrl+Shift+F`).**
@@ -134,6 +136,8 @@ $env:IPLIK_DATA_DIRECTORY = "$env:TEMP\iplik-deneme"; dotnet run -c Release --pr
 | `Del` (ağaçta) | Çöpe taşı (kalıcı silmez) |
 | `Ctrl+Alt+Z` | Son dosya işlemini geri al (oluşturma, yeniden adlandırma, çöp, Claude'un yazdıkları…) |
 | `Ctrl+G` | Kozmos: notların bağlantı haritası. Açık notun çevresi (1–3 adım) veya tüm kasa; etiket, klasör ve hayalet süzgeçleri |
+
+Bu komutların hepsi sol şeritte simge olarak da durur (üstte yeni not, hızlı geçiş, arama, Kozmos, bugün, şablon; altta çöp ve geçmiş, ayarlar). Oku/düzenle düğmesi ve günlük notlardaki ◀ ▶ okları notun üstündeki başlık satırındadır.
 
 Kaydet düğmesi yoktur: yazdıktan 1 sn sonra otomatik kaydedilir. Not dışarıda (Obsidian, Claude, Git) değişirse kaydedilmemiş değişiklik yoksa sessizce yenilenir, varsa sarı şerit çıkar: **Diskteki sürümü al / Benimkini koru / Farkı göster**.
 
