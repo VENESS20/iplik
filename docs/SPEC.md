@@ -70,10 +70,13 @@ C# / .NET 8. Arayüz WPF. MCP sunucusu: resmî C# MCP SDK'sı (`ModelContextProt
 | `not_olustur(yol, icerik)` | yazma | Yeni not oluşturur. **Var olan dosyanın üzerine asla yazmaz** (hata döner). |
 | `nota_ekle(yol_veya_ad, icerik, baslik?)` | yazma | Notun sonuna (veya verilen başlığın bölümünün sonuna) ekler; mevcut metni değiştirmez/silmez. |
 | `gunluge_ekle(icerik)` | yazma | Bugünün notuna `- HH:mm (Claude) içerik` satırı ekler; not yoksa şablondan oluşturur. |
+| `bolum_degistir(yol_veya_ad, baslik, icerik)` | düzenleme | Başlığın bölüm gövdesini (alt başlıklar dahil) değiştirir; başlık satırı korunur, önceki hâl yedeklenir. Başlık birden çok kez geçiyorsa hata. |
+| `cope_tasi(yol_veya_ad)` | düzenleme | Notu uygulamanın çöpüne (`.iplik/cop/`) taşır; kalıcı silmez. Çöp penceresinden geri yüklenir, saklama süresi dolunca uygulama siler. |
 
 **Güvenlik kuralları (ZORUNLU):**
 - **Varsayılan salt okunur.** Yazma araçları yalnız Ayarlar → Claude → "Claude not yazabilsin" açıksa listelenir (kapalıyken araç listesinde hiç görünmez).
-- **Silme, yeniden adlandırma, taşıma, üzerine yazma aracı YOK.**
+- Düzenleme araçları ayrıca "Claude var olan notları değiştirebilsin ve çöpe taşıyabilsin" (`Claude.AllowEdit`, varsayılan kapalı) açıksa listelenir; yazma izni kapalıyken etkisizdir.
+- **Kalıcı silme, yeniden adlandırma, taşıma ve tüm notun üzerine yazma aracı YOK.**
 - Yollar kasaya göredir; `..`, mutlak yol, sürücü harfi, UNC, alternatif veri akışı (`:`), ayrılmış adlar (`CON`, `NUL`…) reddedilir; tam yol çözüldükten sonra kasanın içinde olduğu yeniden doğrulanır. Sembolik bağlantı/reparse point izlenmez. Yalnız `.md` okunur/yazılır.
 - **Gizli notlar:** ön bilgide `claude: kapali` olan notlar ve Ayarlar → Claude → "Claude'a kapalı klasörler" listesindeki klasörler (varsayılan: `Özel/`) aramada, listede, bağlantılarda ve okumada hiç görünmez; ad ile istense bile "bulunamadı" döner (varlığı sızdırılmaz).
 - Yazılan her dosya atomik yazılır ve App'in işlem günlüğüne (`.iplik/gunluk.json`, kaynak: `claude`) eklenir; App'te "Claude'un son değişiklikleri" listesi ve geri alma vardır.

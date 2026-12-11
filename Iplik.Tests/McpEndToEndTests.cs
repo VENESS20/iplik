@@ -18,6 +18,8 @@ public class McpEndToEndTests
 
     private static readonly string[] WriteTools = { "gunluge_ekle", "not_olustur", "nota_ekle" };
 
+    private static readonly string[] EditTools = { "bolum_degistir", "cope_tasi" };
+
     private static string ServerDll
     {
         get
@@ -33,13 +35,14 @@ public class McpEndToEndTests
 
     private sealed class Server : IDisposable
     {
-        public Server(bool allowWrite)
+        public Server(bool allowWrite, bool allowEdit = false)
         {
             Vault = new TempVault(copyFixture: true);
             SettingsPath = Path.Combine(Vault.Base, "settings.json");
             LogPath = Path.Combine(Vault.Base, "mcp.log");
             var s = new IplikSettings();
             s.Claude.AllowWrite = allowWrite;
+            s.Claude.AllowEdit = allowEdit;
             s.Save(SettingsPath);
         }
 
@@ -139,6 +142,30 @@ public class McpEndToEndTests
 
         // Uygulamanın gördüğü işlem günlüğünde kaynak "claude".
         Assert.All(server.Vault.Writer().Journal(), e => Assert.Equal("claude", e.Source));
+    }
+
+    [Fact]
+    public async Task Edit_tools_are_listed_only_with_both_permissions()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using (var editOnly = new Server(allowWrite: false, allowEdit: true))
+        await using (var client = await editOnly.ConnectAsync(cts.Token))
+        {
+            var tools = await client.ListToolsAsync(cancellationToken: cts.Token);
+            Assert.Equal(ReadTools, tools.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        using var server = new Server(allowWrite: true, allowEdit: true);
+        await using var editClient = await server.ConnectAsync(cts.Token);
+        var all = await editClient.ListToolsAsync(cancellationToken: cts.Token);
+        Assert.Equal(ReadTools.Concat(WriteTools).Concat(EditTools).OrderBy(n => n, StringComparer.Ordinal), all.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.All(all.Where(t => EditTools.Contains(t.Name)), t => Assert.True(t.ProtocolTool.Annotations?.DestructiveHint));
+
+        var trashed = await editClient.CallToolAsync("cope_tasi", Args(("yol_veya_ad", "Kavramlar/Çay.md")), cancellationToken: cts.Token);
+        Assert.NotEqual(true, trashed.IsError);
+        Assert.Contains("Çöpe taşındı", Text(trashed));
+        Assert.False(server.Vault.Exists("Kavramlar/Çay.md"));
+        Assert.Single(server.Vault.Writer().ListTrash());
     }
 
     [Fact]

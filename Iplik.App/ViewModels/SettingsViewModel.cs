@@ -15,6 +15,7 @@ public sealed class SettingsViewModel : ObservableObject
 {
     private string? _error;
     private string _testOutput = string.Empty;
+    private bool _claudeAllowWrite;
 
     public SettingsViewModel(IplikSettings source, string vaultRoot, string? mcpExePath)
     {
@@ -38,7 +39,8 @@ public sealed class SettingsViewModel : ObservableObject
         FullscreenNotify = source.FullscreenNotify;
         SoftwareRendering = source.SoftwareRendering;
         LivePreview = source.LivePreview;
-        ClaudeAllowWrite = source.Claude.AllowWrite;
+        _claudeAllowWrite = source.Claude.AllowWrite;
+        ClaudeAllowEdit = source.Claude.AllowEdit;
         ClaudeHiddenFolders = string.Join(Environment.NewLine, source.Claude.HiddenFolders);
     }
 
@@ -84,7 +86,14 @@ public sealed class SettingsViewModel : ObservableObject
 
     public bool LivePreview { get; set; }
 
-    public bool ClaudeAllowWrite { get; set; }
+    public bool ClaudeAllowWrite
+    {
+        get => _claudeAllowWrite;
+        set => Set(ref _claudeAllowWrite, value);
+    }
+
+    /// <summary>Claude var olan notları değiştirebilsin / çöpe taşıyabilsin. Yalnız <see cref="ClaudeAllowWrite"/> açıkken etkili.</summary>
+    public bool ClaudeAllowEdit { get; set; }
 
     /// <summary>Satır başına bir klasör.</summary>
     public string ClaudeHiddenFolders { get; set; }
@@ -201,6 +210,7 @@ public sealed class SettingsViewModel : ObservableObject
         target.SoftwareRendering = SoftwareRendering;
         target.LivePreview = LivePreview;
         target.Claude.AllowWrite = ClaudeAllowWrite;
+        target.Claude.AllowEdit = ClaudeAllowEdit;
         target.Claude.HiddenFolders = ClaudeHiddenFolders
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();

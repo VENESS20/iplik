@@ -103,6 +103,8 @@
                             Aşağıdaki komutları kendiniz çalıştırırsınız; İplik, Claude'un ayar dosyalarına dokunmaz.
                         </TextBlock>
                         <CheckBox Content="Claude not yazabilsin (not oluşturma ve ekleme; silme/üzerine yazma yok)" IsChecked="{Binding ClaudeAllowWrite}" />
+                        <CheckBox Content="Claude var olan notları değiştirebilsin ve çöpe taşıyabilsin" IsChecked="{Binding ClaudeAllowEdit}" IsEnabled="{Binding ClaudeAllowWrite}" Margin="20,4,0,0" />
+                        <TextBlock Style="{StaticResource Aciklama}" Margin="20,0,0,0" Text="Bir başlığın bölümünü değiştirme ve notu İplik'in çöpüne taşıma. Kalıcı silme Claude'a hiçbir zaman açılmaz; çöpteki not saklama süresi dolana kadar geri yüklenebilir." />
                         <TextBlock Style="{StaticResource Aciklama}" Text="Açmak için Claude oturumunu yeniden başlatın. Kapatmak hemen etkili olur. Claude'un her değişikliği Çöp ve geçmiş penceresinden geri alınabilir." />
 
                         <TextBlock Style="{StaticResource Etiket}" Text="Claude'a kapalı klasörler (satır başına bir klasör)" />

@@ -12,6 +12,7 @@ public enum WriteError
     AlreadyExists,
     Conflict,
     HeadingNotFound,
+    AmbiguousHeading,
     NothingToUndo,
     IoError,
 }
@@ -150,6 +151,67 @@ public sealed class VaultWriter
             string prefix = insertAt > 0 && current[insertAt - 1] != '\n' ? "\n" : string.Empty;
             string updated = current[..insertAt] + prefix + addition + current[insertAt..];
             return ReplaceContent(safe, before, format.Encode(updated), JournalKind.Append);
+        }));
+    }
+
+    /// <summary>
+    /// <paramref name="heading"/> başlığının bölüm gövdesini <paramref name="newBody"/> ile değiştirir. Başlık satırı
+    /// korunur; gövde, başlığın altından bir sonraki aynı/üst düzey başlığa kadardır (alt başlıklar dahil). Önceki
+    /// içerik yedeklenir ve işlem geri alınabilir. Başlık notta birden çok kez geçiyorsa hiçbir şey yapmaz
+    /// (<see cref="WriteError.AmbiguousHeading"/>). Boş <paramref name="newBody"/> bölümü boşaltır.
+    /// </summary>
+    public WriteResult ReplaceSection(string relativePath, string heading, string newBody)
+    {
+        if (!Resolve(relativePath, out var safe, out var fail))
+        {
+            return fail!;
+        }
+
+        return Guard(safe!.Relative, () => _state.WithLock(() =>
+        {
+            if (!File.Exists(safe.Full))
+            {
+                return WriteResult.Fail(WriteError.NotFound, "Not bulunamadı.", safe.Relative);
+            }
+
+            byte[] before = File.ReadAllBytes(safe.Full);
+            var format = TextFormat.Detect(before);
+            string current = TextFormat.Decode(before).Replace("\r\n", "\n", StringComparison.Ordinal);
+            var parsed = NoteParser.Parse(safe.Relative, current);
+            string wanted = TurkishText.FoldCase((heading ?? string.Empty).Trim().TrimStart('#').Trim());
+            var matches = parsed.Headings.Where(h => TurkishText.FoldCase(h.Text) == wanted).ToList();
+            if (wanted.Length == 0 || matches.Count == 0)
+            {
+                return WriteResult.Fail(WriteError.HeadingNotFound, $"Başlık bulunamadı: {heading}", safe.Relative);
+            }
+
+            if (matches.Count > 1)
+            {
+                return WriteResult.Fail(WriteError.AmbiguousHeading, $"Bu başlık notta {matches.Count} kez geçiyor: {heading}", safe.Relative);
+            }
+
+            var target = matches[0];
+            int lineEnd = current.IndexOf('\n', target.Span.Start);
+            int bodyStart = lineEnd < 0 ? current.Length : lineEnd + 1;
+            var next = parsed.Headings.FirstOrDefault(h => h.Line > target.Line && h.Level <= target.Level);
+            int bodyEnd = next?.Span.Start ?? current.Length;
+
+            string head = current[..bodyStart];
+            if (!head.EndsWith('\n'))
+            {
+                head += "\n";
+            }
+
+            string body = newBody.Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n');
+            string tail = current[bodyEnd..];
+            string middle = (body.Length > 0 ? body + "\n" : string.Empty) + (tail.Length > 0 ? "\n" : string.Empty);
+            string updated = head + middle + tail;
+            if (updated == current)
+            {
+                return WriteResult.Ok(safe.Relative, null);
+            }
+
+            return ReplaceContent(safe, before, format.Encode(updated), JournalKind.Save);
         }));
     }
 

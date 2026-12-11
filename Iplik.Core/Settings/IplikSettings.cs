@@ -94,6 +94,16 @@ public sealed class ClaudeSettings
     /// <summary>Claude not yazabilsin mi (yazma araçları yalnız açıkken listelenir). Varsayılan KAPALI.</summary>
     public bool AllowWrite { get; set; }
 
+    /// <summary>
+    /// Claude var olan notların bölümlerini değiştirebilsin ve notları uygulamanın çöpüne taşıyabilsin mi.
+    /// Yalnız <see cref="AllowWrite"/> da açıkken etkilidir. Varsayılan KAPALI. Kalıcı silme Claude'a hiçbir zaman açılmaz.
+    /// </summary>
+    public bool AllowEdit { get; set; }
+
+    /// <summary>Düzenleme araçları gerçekten kullanılabilir mi (iki izin de açık).</summary>
+    [JsonIgnore]
+    public bool CanEdit => AllowWrite && AllowEdit;
+
     /// <summary>Claude'a kapalı klasörler (alt klasörler dahil).</summary>
     public List<string> HiddenFolders { get; set; } = new() { "Özel" };
 

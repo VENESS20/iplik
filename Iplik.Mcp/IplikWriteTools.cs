@@ -7,7 +7,8 @@ namespace Iplik.Mcp;
 
 /// <summary>
 /// Claude için yazma araçları. Yalnız ayarlarda "Claude not yazabilsin" açıksa sunucuya eklenir ve her çağrıda
-/// izin yeniden denetlenir. Silme, yeniden adlandırma, taşıma ve üzerine yazma aracı YOKTUR. Her yazma
+/// izin yeniden denetlenir. Bu araçlar yalnız ekler; var olan metni değiştiren ve çöpe taşıyan araçlar ayrı izinle
+/// <see cref="IplikEditTools"/>'tadır. Kalıcı silme, yeniden adlandırma ve taşıma aracı YOKTUR. Her yazma
 /// <see cref="VaultWriter"/> üzerinden (kaynak: claude) geçer ve uygulamadan geri alınabilir.
 /// </summary>
 [McpServerToolType]
@@ -114,22 +115,24 @@ public sealed class IplikWriteTools
         }
     }
 
-    private string Report(string tool, WriteResult result, string success)
+    private string Report(string tool, WriteResult result, string success) => Report(_vault, _read, tool, result, success);
+
+    internal static string Report(VaultService vault, IplikReadTools read, string tool, WriteResult result, string success)
     {
         if (result.Success)
         {
-            _vault.Log.Write(tool, result.Path, "ok");
+            vault.Log.Write(tool, result.Path, "ok");
             return success + " (İplik'te geri alınabilir.)";
         }
 
         string message = result.Error switch
         {
             WriteError.AlreadyExists => CannotCreate,
-            WriteError.HeadingNotFound => result.Message ?? "Başlık bulunamadı.",
+            WriteError.HeadingNotFound or WriteError.AmbiguousHeading => result.Message ?? "Başlık bulunamadı.",
             WriteError.NotFound => "Not bulunamadı.",
             WriteError.InvalidPath => "Geçersiz yol.",
             _ => "Yazılamadı: " + result.Message,
         };
-        throw _read.Fail(tool, result.Path, message);
+        throw read.Fail(tool, result.Path, message);
     }
 }

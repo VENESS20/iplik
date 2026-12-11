@@ -23,6 +23,17 @@ public class McpToolsTests
             Service = new VaultService(Vault.Root, SettingsPath, Vault.BackupDir, new AccessLog(LogPath), Vault.Clock);
             Read = new IplikReadTools(Service);
             Write = new IplikWriteTools(Service);
+            Edit = new IplikEditTools(Service);
+        }
+
+        public IplikEditTools Edit { get; }
+
+        public void SetAllowEdit(bool allow)
+        {
+            var s = IplikSettings.Load(SettingsPath, out _);
+            s.Claude.AllowEdit = allow;
+            s.Save(SettingsPath);
+            File.SetLastWriteTimeUtc(SettingsPath, DateTime.UtcNow.AddSeconds(allow ? 6 : 8));
         }
 
         public TempVault Vault { get; }
@@ -290,6 +301,70 @@ public class McpToolsTests
         Assert.True(e.Vault.Writer().UndoLast(JournalSources.Claude).Success);
         Assert.False(e.Vault.Exists("Claude Notu.md"));
         Assert.True(e.Vault.Exists("Benim Notum.md"));
+    }
+
+    [Fact]
+    public void Edit_tools_need_both_permissions()
+    {
+        using var e = new Env(allowWrite: true);
+        string zettel = e.Vault.Read("Kavramlar/Zettelkasten.md");
+        Assert.Equal(IplikEditTools.EditDisabled, Message(() => e.Edit.ReplaceSection("Zettelkasten", "Kaynaklar", "x")));
+        Assert.Equal(IplikEditTools.EditDisabled, Message(() => e.Edit.MoveToTrash("Zettelkasten")));
+
+        e.SetAllowEdit(true);
+        e.SetAllowWrite(false); // düzenleme izni tek başına yetmez
+        Assert.Equal(IplikEditTools.EditDisabled, Message(() => e.Edit.MoveToTrash("Zettelkasten")));
+        Assert.Equal(zettel, e.Vault.Read("Kavramlar/Zettelkasten.md"));
+    }
+
+    [Fact]
+    public void Replace_section_changes_one_section_and_can_be_undone()
+    {
+        using var e = new Env(allowWrite: true);
+        e.SetAllowEdit(true);
+        string before = e.Vault.Read("Kavramlar/Zettelkasten.md");
+
+        Assert.StartsWith("Değiştirildi: Kavramlar/Zettelkasten.md → Kaynaklar", e.Edit.ReplaceSection("Zettelkasten", "## Kaynaklar", "- [[Sönke Ahrens]]"), StringComparison.Ordinal);
+        string after = e.Vault.Read("Kavramlar/Zettelkasten.md");
+        Assert.EndsWith("## Kaynaklar\n- [[Sönke Ahrens]]\n", after, StringComparison.Ordinal);
+        Assert.Contains("Not kutusu yöntemi.", after);
+        Assert.DoesNotContain("[[Luhmann]]", after);
+
+        var entry = e.Vault.Writer().Journal().First();
+        Assert.Equal(JournalSources.Claude, entry.Source);
+        Assert.True(e.Vault.Writer().UndoLast(JournalSources.Claude).Success);
+        Assert.Equal(before, e.Vault.Read("Kavramlar/Zettelkasten.md"));
+
+        Assert.Equal("Başlık bulunamadı: Yok", Message(() => e.Edit.ReplaceSection("Zettelkasten", "Yok", "x")));
+        Assert.Equal("Başlık gerekli.", Message(() => e.Edit.ReplaceSection("Zettelkasten", " ", "x")));
+        Assert.Equal("Not bulunamadı: Özel/Şifreler.md", Message(() => e.Edit.ReplaceSection("Özel/Şifreler.md", "x", "x")));
+        Assert.Contains("\tbolum_degistir\tKavramlar/Zettelkasten.md\tok", e.Log);
+        Assert.DoesNotContain("Sönke", e.Log);
+    }
+
+    [Fact]
+    public void Trash_moves_to_app_trash_never_deletes_and_hides_private_notes()
+    {
+        using var e = new Env(allowWrite: true);
+        e.SetAllowEdit(true);
+        string before = e.Vault.Read("Kavramlar/Çay.md");
+
+        string result = e.Edit.MoveToTrash("Kavramlar/Çay.md");
+        Assert.StartsWith("Çöpe taşındı: Kavramlar/Çay.md. İplik → Çöp'ten geri yüklenebilir; 30 gün sonra kalıcı silinir.", result, StringComparison.Ordinal);
+        Assert.False(e.Vault.Exists("Kavramlar/Çay.md"));
+        var trash = Assert.Single(e.Vault.Writer().ListTrash());
+        Assert.Equal("Kavramlar/Çay.md", trash.OriginalPath);
+        Assert.Equal(JournalSources.Claude, trash.Source);
+        Assert.Equal(before, e.Vault.Read(trash.TrashPath));
+        Assert.Equal("Not bulunamadı: Kavramlar/Çay.md", Message(() => e.Read.Read("Kavramlar/Çay.md")));
+
+        Assert.True(e.Vault.Writer().UndoLast(JournalSources.Claude).Success);
+        Assert.Equal(before, e.Vault.Read("Kavramlar/Çay.md"));
+
+        Assert.Equal("Not bulunamadı: Özel/Şifreler.md", Message(() => e.Edit.MoveToTrash("Özel/Şifreler.md")));
+        Assert.Equal("Not bulunamadı: MCP Güvenliği", Message(() => e.Edit.MoveToTrash("MCP Güvenliği")));
+        Assert.True(e.Vault.Exists("Özel/Şifreler.md"));
+        Assert.StartsWith("Geçersiz yol", Message(() => e.Edit.MoveToTrash(".iplik/cop.json")), StringComparison.Ordinal);
     }
 
     [Fact]

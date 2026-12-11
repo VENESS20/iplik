@@ -38,6 +38,7 @@ public sealed class VaultService
         _snapshot = VaultIndex.Build(_source);
         Writer = new VaultWriter(VaultRoot, backupDirectory, JournalSources.Claude, Clock);
         AllowWriteAtStartup = _settings.Claude.AllowWrite;
+        AllowEditAtStartup = _settings.Claude.CanEdit;
     }
 
     public string VaultRoot { get; }
@@ -50,6 +51,9 @@ public sealed class VaultService
 
     /// <summary>Sunucu başlarken yazma izni açık mıydı (yazma araçları yalnız o zaman listelenir).</summary>
     public bool AllowWriteAtStartup { get; }
+
+    /// <summary>Sunucu başlarken düzenleme izni (yazma + düzenleme) açık mıydı (düzenleme araçları yalnız o zaman listelenir).</summary>
+    public bool AllowEditAtStartup { get; }
 
     public IplikSettings Settings
     {
