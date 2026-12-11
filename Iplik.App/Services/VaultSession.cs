@@ -172,18 +172,23 @@ public sealed class VaultSession : IDisposable
         }
 
         var snapshot = VaultIndex.Build(Source, cache, ct);
+        bool startWatcher;
         lock (_gate)
         {
             _snapshot = snapshot;
+            startWatcher = _watch && !_disposed;
         }
 
-        if (_watch)
+        if (startWatcher)
         {
             StartWatcher();
         }
 
         IsReady = true;
-        _ui.Post(() => SnapshotChanged?.Invoke(snapshot, null));
+        if (!_disposed)
+        {
+            _ui.Post(() => SnapshotChanged?.Invoke(snapshot, null));
+        }
     }, ct);
 
     /// <summary>Kendi yazdıklarımızın da hemen görünmesi için (izleyiciyi beklemeden) değişiklik bildirir.</summary>
@@ -224,12 +229,16 @@ public sealed class VaultSession : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_gate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
         }
 
-        _disposed = true;
         _watcher?.Dispose();
         _collectTimer.Dispose();
     }
@@ -261,7 +270,10 @@ public sealed class VaultSession : IDisposable
 
     private void Enqueue(RawChange change)
     {
-        if (change.Path.StartsWith(".iplik/", StringComparison.Ordinal) || change.Path.StartsWith(".git/", StringComparison.Ordinal))
+        if (change.Path.Equals(".iplik", StringComparison.OrdinalIgnoreCase)
+            || change.Path.StartsWith(".iplik/", StringComparison.OrdinalIgnoreCase)
+            || change.Path.Equals(".git", StringComparison.OrdinalIgnoreCase)
+            || change.Path.StartsWith(".git/", StringComparison.OrdinalIgnoreCase))
         {
             return; // kendi durum dosyalarımız ve Git iç dosyaları: hızlı ele
         }
@@ -271,9 +283,22 @@ public sealed class VaultSession : IDisposable
             _pending.Add(change);
         }
 
-        if (!_disposed)
+        ScheduleCollect(300); // tek seferlik; sürekli zamanlayıcı yok
+    }
+
+    private void ScheduleCollect(int delayMs)
+    {
+        if (_disposed)
         {
-            _collectTimer.Change(300, Timeout.Infinite); // tek seferlik; sürekli zamanlayıcı yok
+            return;
+        }
+
+        try
+        {
+            _collectTimer.Change(delayMs, Timeout.Infinite);
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 
@@ -281,7 +306,7 @@ public sealed class VaultSession : IDisposable
     {
         if (Interlocked.Exchange(ref _working, 1) == 1)
         {
-            _collectTimer.Change(300, Timeout.Infinite); // önceki iş sürüyor, biraz sonra tekrar dene
+            ScheduleCollect(300); // önceki iş sürüyor, biraz sonra tekrar dene
             return;
         }
 
@@ -289,7 +314,7 @@ public sealed class VaultSession : IDisposable
         {
             if (IsBusy?.Invoke() == true)
             {
-                _collectTimer.Change(10_000, Timeout.Infinite);
+                ScheduleCollect(10_000);
                 return;
             }
 

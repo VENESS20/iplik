@@ -71,7 +71,9 @@ public sealed class IplikWriteTools
                  "Bir oturumda yapılanları kısaca kaydetmek için kullan.")]
     public string AppendToday([Description("Tek satırlık özet")] string icerik)
     {
-        string path = _vault.TodayPath();
+        var now = _vault.Clock.UtcNow.ToLocalTime();
+        var settings = _vault.Settings;
+        string path = DailyNotes.PathFor(settings, now);
         EnsureAllowed("gunluge_ekle", path);
         CheckContent("gunluge_ekle", path, icerik);
         if (_vault.Visibility.IsHiddenPath(path))
@@ -86,9 +88,8 @@ public sealed class IplikWriteTools
             throw _read.Fail("gunluge_ekle", path, CannotCreate);
         }
 
-        var now = _vault.Clock.UtcNow.ToLocalTime();
         string single = icerik.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        var result = QuickCapture.Append(_vault.Writer, _vault.Settings, _vault.Visible(), single, now, prefix: "(Claude) ", target: path);
+        var result = QuickCapture.Append(_vault.Writer, settings, _vault.Visible(), single, now, prefix: "(Claude) ", target: path);
         return Report("gunluge_ekle", result, $"Eklendi: {result.Path}");
     }
 

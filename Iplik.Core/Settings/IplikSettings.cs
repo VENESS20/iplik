@@ -227,7 +227,9 @@ public sealed class IplikSettings
         try
         {
             string sample = new DateTime(2026, 12, 1).ToString(DailyFormat, System.Globalization.CultureInfo.InvariantCulture);
-            if (string.IsNullOrWhiteSpace(DailyFormat) || sample.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0)
+            if (string.IsNullOrWhiteSpace(DailyFormat)
+                || sample.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0
+                || Paths.VaultPaths.Validate(sample + Vault.VaultPath.NoteExtension, requireNoteExtension: true, out _) != Paths.PathError.None)
             {
                 DailyFormat = Fix("günlük not biçimi", "yyyy-MM-dd");
             }

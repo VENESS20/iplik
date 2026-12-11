@@ -245,7 +245,7 @@ public static class ReadViewRenderer
             case LinkInline link:
             {
                 string url = link.Url ?? string.Empty;
-                var h = new Hyperlink { ToolTip = url.StartsWith(Scheme, StringComparison.Ordinal) ? Uri.UnescapeDataString(url[Scheme.Length..]) : url };
+                var h = new Hyperlink { ToolTip = url.StartsWith(Scheme, StringComparison.Ordinal) ? SafeUnescape(url[Scheme.Length..]) : url };
                 foreach (var child in link)
                 {
                     AddInline(h.Inlines, child, openLink, toggleTask, line);
@@ -291,4 +291,16 @@ public static class ReadViewRenderer
     }
 
     private static string Escape(string s) => s.Replace("[", "\\[", StringComparison.Ordinal).Replace("]", "\\]", StringComparison.Ordinal);
+
+    internal static string SafeUnescape(string s)
+    {
+        try
+        {
+            return Uri.UnescapeDataString(s);
+        }
+        catch (UriFormatException)
+        {
+            return s;
+        }
+    }
 }

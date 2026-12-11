@@ -57,9 +57,13 @@ public sealed class VaultService
         {
             lock (_gate)
             {
-                if (_settingsPath is not null && File.Exists(_settingsPath) && File.GetLastWriteTimeUtc(_settingsPath) != _settingsStamp)
+                if (_settingsPath is not null)
                 {
-                    _settings = LoadSettings();
+                    DateTime stamp = File.Exists(_settingsPath) ? File.GetLastWriteTimeUtc(_settingsPath) : default;
+                    if (stamp != _settingsStamp)
+                    {
+                        _settings = LoadSettings();
+                    }
                 }
 
                 return _settings;
@@ -77,8 +81,18 @@ public sealed class VaultService
     {
         lock (_gate)
         {
-            var onDisk = _source.EnumerateNotes().ToDictionary(f => Key(f.Path), StringComparer.Ordinal);
-            var known = _snapshot.Notes.ToDictionary(n => Key(n.Path), StringComparer.Ordinal);
+            // NTFS dosya kimliği (OrdinalIgnoreCase): "Ismail.md" ve "İsmail.md" birlikte var olabilir; çakışmasın.
+            var onDisk = new Dictionary<string, VaultFileInfo>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in _source.EnumerateNotes())
+            {
+                onDisk[f.Path] = f;
+            }
+
+            var known = new Dictionary<string, NoteEntry>(_snapshot.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var n in _snapshot.Notes)
+            {
+                known[n.Path] = n;
+            }
             var changes = new List<VaultChange>();
             foreach (var (key, file) in onDisk)
             {
@@ -129,8 +143,6 @@ public sealed class VaultService
         _settingsStamp = File.Exists(_settingsPath) ? File.GetLastWriteTimeUtc(_settingsPath) : default;
         return IplikSettings.Load(_settingsPath, out _);
     }
-
-    private static string Key(string path) => TurkishText.FoldCase(path);
 }
 
 /// <summary>

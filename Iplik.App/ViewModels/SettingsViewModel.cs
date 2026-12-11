@@ -164,7 +164,9 @@ public sealed class SettingsViewModel : ObservableObject
         try
         {
             string sample = new DateTime(2026, 12, 2).ToString(DailyFormat, CultureInfo.InvariantCulture);
-            if (string.IsNullOrWhiteSpace(DailyFormat) || sample.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0)
+            if (string.IsNullOrWhiteSpace(DailyFormat)
+                || sample.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0
+                || VaultPaths.Validate(sample + Iplik.Core.Vault.VaultPath.NoteExtension, true, out _) != PathError.None)
             {
                 errors.Add("Günlük not biçimi dosya adında kullanılamayan karakter üretiyor (örn. yyyy-MM-dd kullanın).");
             }
@@ -248,7 +250,23 @@ public sealed class SettingsViewModel : ObservableObject
             var output = p.StandardOutput.ReadToEndAsync();
             var error = p.StandardError.ReadToEndAsync();
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            await p.WaitForExitAsync(cts.Token);
+            try
+            {
+                await p.WaitForExitAsync(cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    p.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                throw;
+            }
+
             TestOutput = p.ExitCode == 0 ? await output : "Hata: " + await error;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or OperationCanceledException or IOException)

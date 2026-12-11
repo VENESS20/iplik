@@ -46,7 +46,8 @@ public partial class App : Application
         ErrorLog.Path = _paths.ErrorLog;
 
         DispatcherUnhandledException += OnUnhandled;
-        AppDomain.CurrentDomain.UnhandledException += (_, args) => ErrorLog.Write("işlenmeyen", (Exception)args.ExceptionObject);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            ErrorLog.Write("işlenmeyen", args.ExceptionObject as Exception ?? new Exception(args.ExceptionObject?.ToString()));
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             ErrorLog.Write("gözlenmeyen görev", args.Exception);
@@ -134,6 +135,11 @@ public partial class App : Application
             {
                 _vm.SaveAll();
                 _window = null;
+                if (_exiting)
+                {
+                    return;
+                }
+
                 if (!_settings.CloseToTray)
                 {
                     ExitApp();
@@ -311,7 +317,7 @@ public partial class App : Application
         SaveSettings();
         string? exe = Environment.ProcessPath;
         ExitApp();
-        if (exe is not null)
+        if (exe is not null && exe.EndsWith("Iplik.exe", StringComparison.OrdinalIgnoreCase))
         {
             System.Diagnostics.Process.Start(exe);
         }

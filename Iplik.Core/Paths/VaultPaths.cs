@@ -55,11 +55,12 @@ public static class VaultPaths
             return false;
         }
 
-        string root = Path.GetFullPath(vaultRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string root = Path.GetFullPath(vaultRoot);
+        string rootWithSep = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
         string full;
         try
         {
-            full = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+            full = Path.GetFullPath(Path.Combine(rootWithSep, relative.Replace('/', Path.DirectorySeparatorChar)));
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -73,14 +74,14 @@ public static class VaultPaths
             return false;
         }
 
-        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
         {
             error = PathError.OutsideVault;
             return false;
         }
 
         // Kökten hedefe kadar var olan her parça sembolik bağlantı / bağlantı noktası olmamalı.
-        string current = root;
+        string current = rootWithSep;
         foreach (string segment in relative.Split('/'))
         {
             current = Path.Combine(current, segment);

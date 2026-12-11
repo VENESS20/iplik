@@ -86,6 +86,7 @@ public sealed class SingleInstance : IDisposable
         }
 
         _mutex.Dispose();
+        _cts.Dispose();
     }
 }
 
@@ -131,6 +132,7 @@ public sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         _icon.Visible = false;
+        _icon.ContextMenuStrip?.Dispose();
         _icon.Dispose();
         _image.Dispose();
     }

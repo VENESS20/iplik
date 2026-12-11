@@ -39,7 +39,8 @@ public sealed class VaultWriter
     /// <param name="source">Günlükte görünecek kaynak: <see cref="JournalSources.User"/> veya <see cref="JournalSources.Claude"/>.</param>
     public VaultWriter(string vaultRoot, string backupDirectory, string source = JournalSources.User, IClock? clock = null)
     {
-        VaultRoot = Path.GetFullPath(vaultRoot).TrimEnd(Path.DirectorySeparatorChar);
+        string full = Path.GetFullPath(vaultRoot);
+        VaultRoot = Path.GetPathRoot(full) == full ? full : full.TrimEnd(Path.DirectorySeparatorChar);
         Source = source;
         _clock = clock ?? SystemClock.Instance;
         _state = new VaultState(VaultRoot);
@@ -191,11 +192,11 @@ public sealed class VaultWriter
 
     /// <summary>Çöpteki notu özgün yerine geri koyar. Orada yeni bir not varsa <see cref="WriteError.AlreadyExists"/>.</summary>
     public WriteResult RestoreFromTrash(string trashPath)
-        => _state.WithLock(() => RestoreCore(trashPath, recordEntry: true));
+        => Guard(trashPath, () => _state.WithLock(() => RestoreCore(trashPath, recordEntry: true)));
 
     /// <summary>Çöpteki notu KALICI siler (arayüz önce onay almalı). Geri alınamaz.</summary>
     public WriteResult DeleteForever(string trashPath)
-        => _state.WithLock(() =>
+        => Guard(trashPath, () => _state.WithLock(() =>
         {
             var items = _state.ReadTrash();
             var item = items.FirstOrDefault(t => string.Equals(t.TrashPath, trashPath, StringComparison.OrdinalIgnoreCase));
@@ -212,7 +213,7 @@ public sealed class VaultWriter
             items.Remove(item);
             _state.WriteTrash(items);
             return WriteResult.Ok(trashPath, Record(NewEntry(JournalKind.DeleteForever, new FileChange { OldPath = trashPath })));
-        });
+        }));
 
     /// <summary>Çöpte <paramref name="retentionDays"/> günden eski notları kalıcı siler. Silinen sayısını döndürür.</summary>
     public int PurgeTrash(int retentionDays)
@@ -248,7 +249,7 @@ public sealed class VaultWriter
     /// Bir adım başarısız olursa yapılanlar geri alınır.
     /// </summary>
     public WriteResult Apply(RenamePlan plan)
-        => _state.WithLock(() =>
+        => Guard(plan.Moves.FirstOrDefault()?.From ?? string.Empty, () => _state.WithLock(() =>
         {
             var moves = new List<(SafePath From, SafePath To)>();
             foreach (var move in plan.Moves)
@@ -339,7 +340,7 @@ public sealed class VaultWriter
 
             var entry = NewEntry(JournalKind.Rename, changes.Values.ToArray());
             return WriteResult.Ok(moves.Count > 0 ? moves[0].To.Relative : null, Record(entry));
-        });
+        }));
 
     // ---------------------------------------------------------------- günlük ve geri alma
 
@@ -360,7 +361,7 @@ public sealed class VaultWriter
     /// <see cref="WriteError.Conflict"/> döner (sonraki düzenlemeler asla ezilmez).
     /// </summary>
     public WriteResult Undo(string entryId)
-        => _state.WithLock(() =>
+        => Guard(entryId, () => _state.WithLock(() =>
         {
             var journal = _state.ReadJournal();
             var entry = journal.FirstOrDefault(e => e.Id == entryId);
@@ -476,7 +477,7 @@ public sealed class VaultWriter
             journal.Add(undo);
             _state.WriteJournal(journal);
             return WriteResult.Ok(entry.Changes.FirstOrDefault()?.OldPath, undo);
-        });
+        }));
 
     // ---------------------------------------------------------------- yardımcılar
 
@@ -563,10 +564,17 @@ public sealed class VaultWriter
 
     private bool TryTrashFull(string trashPath, out string full)
     {
-        full = FileOps.ToFull(VaultRoot, trashPath);
-        string trashRoot = FileOps.ToFull(VaultRoot, VaultState.TrashFolder) + Path.DirectorySeparatorChar;
-        full = Path.GetFullPath(full);
-        return full.StartsWith(trashRoot, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            full = Path.GetFullPath(FileOps.ToFull(VaultRoot, trashPath));
+            string trashRoot = Path.GetFullPath(FileOps.ToFull(VaultRoot, VaultState.TrashFolder)) + Path.DirectorySeparatorChar;
+            return full.StartsWith(trashRoot, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            full = string.Empty;
+            return false;
+        }
     }
 
     private static void MoveFile(string from, string to)

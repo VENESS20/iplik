@@ -172,9 +172,23 @@ public sealed partial class MainViewModel
 
         foreach (var c in r.Entry?.Changes ?? new List<FileChange>())
         {
-            if (c.OldPath is not null && c.Path is not null && !Same(c.OldPath, c.Path))
+            if (c.OldPath is null || c.Path is null || Same(c.OldPath, c.Path))
+            {
+                continue;
+            }
+
+            if (entry.Kind == JournalKind.Rename)
             {
                 Tabs.FirstOrDefault(t => Same(t.Path, c.OldPath))?.Retarget(c.Path);
+            }
+            else if (entry.Kind is JournalKind.Create or JournalKind.Restore)
+            {
+                // Oluşturma/geri yükleme geri alınınca not .iplik/cop/ altına taşınır; açık sekmeyi çöpe yönlendirme.
+                var open = Tabs.FirstOrDefault(t => Same(t.Path, c.OldPath));
+                if (open is not null)
+                {
+                    CloseTab(open);
+                }
             }
         }
 

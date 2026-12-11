@@ -187,7 +187,15 @@ public sealed class NoteTabViewModel : ObservableObject, IDisposable
             return; // kendi yazdığımız
         }
 
-        string disk = TextFormat.Decode(File.ReadAllBytes(FullPath));
+        string disk;
+        try
+        {
+            disk = TextFormat.Decode(File.ReadAllBytes(FullPath));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
         if (disk == Text)
         {
             LoadedModifiedUtc = modified;
@@ -277,9 +285,17 @@ public sealed class NoteTabViewModel : ObservableObject, IDisposable
     {
         if (File.Exists(FullPath))
         {
-            DiskText = TextFormat.Decode(File.ReadAllBytes(FullPath));
-            DiskModifiedUtc = File.GetLastWriteTimeUtc(FullPath);
-            IsDeletedOnDisk = false;
+            try
+            {
+                DiskText = TextFormat.Decode(File.ReadAllBytes(FullPath));
+                DiskModifiedUtc = File.GetLastWriteTimeUtc(FullPath);
+                IsDeletedOnDisk = false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Error = "Diskteki sürüm okunamadı: " + ex.Message;
+                return;
+            }
         }
         else
         {

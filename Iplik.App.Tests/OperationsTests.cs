@@ -287,4 +287,19 @@ public class SettingsAndSystemTests
         });
         Assert.Equal(0, captured);
     }
+
+    [Fact]
+    public async Task Undo_create_closes_tab_instead_of_retargeting_into_trash()
+    {
+        using var f = new AppFixture();
+        var (session, vm) = await f.StartAsync();
+        Assert.True(vm.CreateAndOpen("Gecici.md", "# Merhaba"));
+        Assert.Single(vm.Tabs);
+        Assert.Equal("Gecici.md", vm.ActiveTab!.Path);
+
+        Assert.True(vm.UndoLast());
+        Assert.Empty(vm.Tabs);
+        Assert.Null(vm.ActiveTab);
+        session.Dispose();
+    }
 }

@@ -220,6 +220,11 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(() =>
         {
+            if (_closed || tab != _shownTab)
+            {
+                return;
+            }
+
             if (tab.ReadMode)
             {
                 tab.ReadMode = false;
@@ -270,20 +275,20 @@ public partial class MainWindow : Window
         {
             string rest = url[ReadViewRenderer.Scheme.Length..];
             int hash = rest.IndexOf("%23", StringComparison.Ordinal);
-            string target = Uri.UnescapeDataString(hash >= 0 ? rest[..hash] : rest);
-            string? heading = hash >= 0 ? Uri.UnescapeDataString(rest[(hash + 3)..]) : null;
+            string target = ReadViewRenderer.SafeUnescape(hash >= 0 ? rest[..hash] : rest);
+            string? heading = hash >= 0 ? ReadViewRenderer.SafeUnescape(rest[(hash + 3)..]) : null;
             link = new LinkRef(LinkSyntax.Wiki, false, target, heading, null, default, 0);
         }
         else
         {
             int hash = url.IndexOf('#');
-            string path = Uri.UnescapeDataString(hash >= 0 ? url[..hash] : url);
+            string path = ReadViewRenderer.SafeUnescape(hash >= 0 ? url[..hash] : url);
             if (!Iplik.Core.Vault.VaultPath.HasNoteExtension(path))
             {
                 return;
             }
 
-            link = new LinkRef(LinkSyntax.Markdown, false, Iplik.Core.Vault.VaultPath.StripNoteExtension(path), hash >= 0 ? url[(hash + 1)..] : null, null, default, 0);
+            link = new LinkRef(LinkSyntax.Markdown, false, Iplik.Core.Vault.VaultPath.StripNoteExtension(path), hash >= 0 ? ReadViewRenderer.SafeUnescape(url[(hash + 1)..]) : null, null, default, 0);
         }
 
         _vm.OpenLink(link, _shownTab.Path);
@@ -760,7 +765,9 @@ public partial class MainWindow : Window
         var selection = Editor.TextArea.Selection;
         if (!selection.IsEmpty)
         {
-            for (int n = selection.StartPosition.Line; n <= selection.EndPosition.Line && n <= doc.LineCount; n++)
+            int from = Math.Min(selection.StartPosition.Line, selection.EndPosition.Line);
+            int to = Math.Max(selection.StartPosition.Line, selection.EndPosition.Line);
+            for (int n = from; n <= to && n <= doc.LineCount; n++)
             {
                 if (n >= 1)
                 {
@@ -989,6 +996,7 @@ public partial class MainWindow : Window
         // ÖNCE düzenleyiciyi sekmeden ayır: aksi halde aşağıdaki boş belge ataması TextChanged ile
         // açık sekmeye "metin boşaldı" olarak gider ve kaydedilirdi (not içeriği silinirdi).
         _closed = true;
+        _statsTimer.Stop();
         _kozmos?.Close();
         Editor.TextChanged -= OnEditorTextChanged;
         if (_shownTab is not null)

@@ -306,4 +306,34 @@ public class McpToolsTests
         Assert.Null(d.VaultPath);
         Assert.EndsWith(Path.Combine("Iplik", "settings.json"), d.SettingsPath, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Settings_deletion_reverts_to_defaults_and_revokes_write()
+    {
+        using var e = new Env(allowWrite: true);
+        Assert.True(e.Service.Settings.Claude.AllowWrite);
+
+        File.Delete(e.SettingsPath);
+        Assert.False(e.Service.Settings.Claude.AllowWrite);
+        Assert.Contains("izni kapalı", Message(() => e.Write.Create("Yasak.md", "x")));
+    }
+
+    [Fact]
+    public void Turkish_ntfs_distinct_filenames_do_not_crash_vault_service()
+    {
+        using var e = new Env(allowWrite: false);
+        e.Vault.Write("Kavramlar/Ismail.md", "# ASCII");
+        e.Vault.Write("Kavramlar/İsmail.md", "# Dotted");
+        var snap = e.Service.Current();
+        Assert.Contains(snap.Notes, n => n.Path == "Kavramlar/Ismail.md");
+        Assert.Contains(snap.Notes, n => n.Path == "Kavramlar/İsmail.md");
+    }
+
+    [Fact]
+    public void List_with_slash_folder_returns_notes()
+    {
+        using var e = new Env(allowWrite: false);
+        string output = e.Read.List(klasor: "/");
+        Assert.DoesNotContain("Not yok.", output);
+    }
 }

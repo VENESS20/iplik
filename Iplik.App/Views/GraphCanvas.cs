@@ -64,6 +64,8 @@ public sealed class GraphCanvas : FrameworkElement
             return Freeze(new SolidColorBrush(GroupColors[groups.IndexOf(n.Group) % GroupColors.Length]));
         }).ToArray();
         _hover = -1;
+        _dragNode = -1;
+        _panning = false;
         Fit();
     }
 
@@ -73,6 +75,9 @@ public sealed class GraphCanvas : FrameworkElement
         _x = Array.Empty<double>();
         _y = Array.Empty<double>();
         _groupBrushes = Array.Empty<Brush>();
+        _hover = -1;
+        _dragNode = -1;
+        _panning = false;
         InvalidateVisual();
     }
 
@@ -252,7 +257,7 @@ public sealed class GraphCanvas : FrameworkElement
                 _moved = true;
             }
 
-            if (_dragNode >= 0)
+            if (_dragNode >= 0 && _dragNode < _x.Length)
             {
                 _x[_dragNode] += delta.X / _scale;
                 _y[_dragNode] += delta.Y / _scale;
@@ -279,7 +284,7 @@ public sealed class GraphCanvas : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         ReleaseMouseCapture();
-        if (!_moved && _dragNode >= 0)
+        if (!_moved && _dragNode >= 0 && _dragNode < _model.Nodes.Count)
         {
             NodeClicked?.Invoke(_model.Nodes[_dragNode]);
         }

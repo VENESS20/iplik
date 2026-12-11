@@ -200,12 +200,27 @@ public sealed class BackupStore
 
     public byte[]? Get(string id)
     {
-        if (id.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(id))
+        if (string.IsNullOrWhiteSpace(id) || id.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(id))
         {
             return null;
         }
 
-        string full = Path.Combine(_root, id.Replace('/', Path.DirectorySeparatorChar));
+        string rootWithSep = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
+        string full;
+        try
+        {
+            full = Path.GetFullPath(Path.Combine(rootWithSep, id.Replace('/', Path.DirectorySeparatorChar)));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
+        if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         return File.Exists(full) ? File.ReadAllBytes(full) : null;
     }
 
@@ -320,7 +335,7 @@ internal sealed class VaultState
                 using var fs = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
                 return action();
             }
-            catch (IOException) when (DateTime.UtcNow < deadline)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && DateTime.UtcNow < deadline)
             {
                 Thread.Sleep(25);
             }

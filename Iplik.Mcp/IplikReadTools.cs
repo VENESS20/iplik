@@ -93,8 +93,12 @@ public sealed class IplikReadTools
         IEnumerable<NoteEntry> notes = snapshot.Notes;
         if (!string.IsNullOrWhiteSpace(klasor))
         {
-            string prefix = TurkishText.FoldCase(VaultPath.Normalize(klasor).TrimEnd('/')) + "/";
-            notes = notes.Where(n => TurkishText.FoldCase(n.Path).StartsWith(prefix, StringComparison.Ordinal));
+            string norm = VaultPath.Normalize(klasor).TrimEnd('/');
+            if (norm.Length > 0)
+            {
+                string prefix = TurkishText.FoldCase(norm) + "/";
+                notes = notes.Where(n => TurkishText.FoldCase(n.Path).StartsWith(prefix, StringComparison.Ordinal));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(etiket))
@@ -196,7 +200,7 @@ public sealed class IplikReadTools
         _vault.Log.Write("bugunun_notu", path, note is null ? "yok" : "ok");
         return note is null
             ? $"Bugünün notu henüz yok ({path})."
-            : Limit($"# {note.Path}\n{Meta(note)}\n\n{note.Text}");
+            : Limit($"# {note.Path}\n{Meta(note)}\n\n{(note.IsParsed ? note.Text : "(Bu not çok büyük veya metin değil; içeriği okunamadı.)")}");
     }
 
     [McpServerTool(Name = "proje_baglami", Title = "Proje bağlamı", ReadOnly = true, Idempotent = true, OpenWorld = false)]
@@ -229,7 +233,8 @@ public sealed class IplikReadTools
         sb.Append("# Proje: ").Append(folder).Append("\n\n");
         if (context is not null)
         {
-            sb.Append("## ").Append(context.Path).Append('\n').Append(context.Text.TrimEnd()).Append("\n\n");
+            string body = context.IsParsed ? context.Text.TrimEnd() : "(Bu not çok büyük veya metin değil; içeriği okunamadı.)";
+            sb.Append("## ").Append(context.Path).Append('\n').Append(body).Append("\n\n");
         }
         else
         {

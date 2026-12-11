@@ -121,10 +121,16 @@ public sealed class VaultSnapshot
     /// </summary>
     public VaultSnapshot Apply(IReadOnlyList<VaultChange> changes, IVaultSource source, CancellationToken cancellationToken = default)
     {
-        var map = Notes.ToDictionary(n => n.CaseKeyPath, StringComparer.Ordinal);
+        // NTFS dosya kimliği (OrdinalIgnoreCase): "Ismail.md" ve "İsmail.md" birlikte var olabilir; çakışmasın.
+        var map = new Dictionary<string, NoteEntry>(Notes.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var note in Notes)
+        {
+            map[VaultPath.StripNoteExtension(note.Path)] = note;
+        }
+
         int read = 0;
 
-        void Remove(string path) => map.Remove(TurkishText.FoldCase(VaultPath.StripNoteExtension(VaultPath.Normalize(path))));
+        void Remove(string path) => map.Remove(VaultPath.StripNoteExtension(VaultPath.Normalize(path)));
 
         void Upsert(string path)
         {
@@ -137,7 +143,7 @@ public sealed class VaultSnapshot
 
             string? text = source.ReadText(info.Path);
             var entry = new NoteEntry(info, text, NoteParser.Parse(info.Path, text ?? string.Empty));
-            map[entry.CaseKeyPath] = entry;
+            map[VaultPath.StripNoteExtension(entry.Path)] = entry;
             read++;
         }
 

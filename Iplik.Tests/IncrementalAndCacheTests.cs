@@ -238,4 +238,19 @@ public class IncrementalAndCacheTests
         Assert.True(new ClaudeVisibility(new[] { "özel" }).IsHiddenPath("ÖZEL/yeni.md"));
         Assert.False(new ClaudeVisibility(new[] { "Özel" }).IsHiddenPath("Özellikler/x.md"));
     }
+
+    [Fact]
+    public void Apply_handles_turkish_ntfs_distinct_filenames()
+    {
+        using var v = new TempVault();
+        v.Write("Ismail.md", "# ASCII I");
+        v.Write("İsmail.md", "# Dotted İ");
+        var src = new DiskVaultSource(v.Root);
+        var s = VaultIndex.Build(src);
+        Assert.Equal(2, s.Count);
+
+        v.Write("Yeni.md", "# Yeni");
+        var s2 = s.Apply(new[] { new VaultChange(VaultChangeKind.Created, "Yeni.md") }, src);
+        Assert.Equal(3, s2.Count);
+    }
 }

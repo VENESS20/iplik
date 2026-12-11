@@ -91,17 +91,23 @@ public static class QuickCapture
         }
 
         string path = target ?? TargetPath(settings, local);
-        if (snapshot.TryGet(path) is null && !File.Exists(Path.Combine(writer.VaultRoot, path.Replace('/', Path.DirectorySeparatorChar))))
+        var safe = Paths.VaultPaths.TryResolve(writer.VaultRoot, path);
+        if (safe is null)
         {
-            bool daily = string.Equals(path, DailyNotes.PathFor(settings, local), StringComparison.OrdinalIgnoreCase);
-            string initial = daily ? DailyNotes.InitialText(settings, snapshot, local) : $"# {VaultPath.NameOf(path)}\n\n";
-            var created = writer.Create(path, initial);
+            return writer.Create(path, string.Empty);
+        }
+
+        if (snapshot.TryGet(safe.Relative) is null && !File.Exists(safe.Full))
+        {
+            bool daily = string.Equals(safe.Relative, DailyNotes.PathFor(settings, local), StringComparison.OrdinalIgnoreCase);
+            string initial = daily ? DailyNotes.InitialText(settings, snapshot, local) : $"# {VaultPath.NameOf(safe.Relative)}\n\n";
+            var created = writer.Create(safe.Relative, initial);
             if (!created.Success && created.Error != WriteError.AlreadyExists)
             {
                 return created;
             }
         }
 
-        return writer.Append(path, FormatEntry(text, local, prefix));
+        return writer.Append(safe.Relative, FormatEntry(text, local, prefix));
     }
 }

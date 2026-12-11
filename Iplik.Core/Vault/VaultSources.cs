@@ -156,26 +156,26 @@ public sealed class DiskVaultSource : IVaultSource
             return null;
         }
 
-        string full = Path.GetFullPath(Path.Combine(_root, rel.Replace('/', Path.DirectorySeparatorChar)));
+        string full;
         string rootWithSep = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
+        try
+        {
+            full = Path.GetFullPath(Path.Combine(rootWithSep, rel.Replace('/', Path.DirectorySeparatorChar)));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
         if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
         var fi = new FileInfo(full);
-        if (!fi.Exists || fi.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        if (!fi.Exists || fi.Attributes.HasFlag(FileAttributes.ReparsePoint) || HasReparseAncestor(fi))
         {
             return null;
-        }
-
-        // Yol üzerindeki klasörler bağlantı noktası olmamalı (tam taramayla aynı sonuç).
-        for (var dir = fi.Directory; dir is not null && dir.FullName.Length > _root.Length; dir = dir.Parent)
-        {
-            if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            {
-                return null;
-            }
         }
 
         return new VaultFileInfo(rel, fi.Length, fi.LastWriteTimeUtc);
@@ -183,8 +183,17 @@ public sealed class DiskVaultSource : IVaultSource
 
     public string? ReadText(string relativePath)
     {
-        string full = Path.GetFullPath(Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        string full;
         string rootWithSep = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
+        try
+        {
+            full = Path.GetFullPath(Path.Combine(rootWithSep, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
         if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
         {
             return null;
@@ -193,7 +202,7 @@ public sealed class DiskVaultSource : IVaultSource
         try
         {
             var fi = new FileInfo(full);
-            if (!fi.Exists || fi.Length > _maxParseBytes || fi.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            if (!fi.Exists || fi.Length > _maxParseBytes || fi.Attributes.HasFlag(FileAttributes.ReparsePoint) || HasReparseAncestor(fi))
             {
                 return null;
             }
@@ -207,5 +216,19 @@ public sealed class DiskVaultSource : IVaultSource
         {
             return null;
         }
+    }
+
+    private bool HasReparseAncestor(FileInfo fi)
+    {
+        // Yol üzerindeki klasörler bağlantı noktası olmamalı (tam taramayla aynı sonuç).
+        for (var dir = fi.Directory; dir is not null && dir.FullName.Length > _root.Length; dir = dir.Parent)
+        {
+            if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

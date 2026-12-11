@@ -123,4 +123,13 @@ public class SettingsTests
         Assert.Equal("koyu", s.Theme);
         Assert.True(s.Claude.AllowWrite);
     }
+
+    [Fact]
+    public void DailyFormat_reserved_name_is_normalized()
+    {
+        var s = new IplikSettings { DailyFormat = "'CON'" };
+        var fixes = s.Normalize();
+        Assert.Equal("yyyy-MM-dd", s.DailyFormat);
+        Assert.NotEmpty(fixes);
+    }
 }
